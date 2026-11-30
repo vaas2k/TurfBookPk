@@ -309,6 +309,13 @@
       "when": 1794268801000,
       "tag": "0043_manager_slot_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1794268802000,
+      "tag": "0044_slot_schedule_exceptions",
+      "breakpoints": true
     }
   ]
 }

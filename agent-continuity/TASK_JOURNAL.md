@@ -1931,3 +1931,9 @@
 - Added a dedicated Manage tab to the player bottom bar after a manager accepts an assignment. It links to assigned grounds, today's bookings, QR scanning, and daily slot controls. The tab refreshes access when routes change, appears immediately on acceptance, and disappears after revocation is reported by the API.
 - Manager slot API now returns each pitch with its name, size, and kind plus each slot's pitch identity. The manager's slot screen selects one pitch at a time, so slots from different pitches are no longer mixed. A focused database integration test verifies the pitch mapping; server and mobile typechecks and targeted mobile lint pass.
 - Fixed manager dispute review: the manager booking screen now shows the player's issue category and full description before the response form, and shows the venue response after submission. Mobile typecheck and targeted lint pass.
+
+## 2026-11-09 — Manager dispute alerts and repeating-slot removal
+
+- Player issue creation now atomically records the issue and notifies the vendor owner plus accepted, unrevoked managers assigned to that ground. Manager alerts open the manager booking from in-app or push notifications; suspended accounts and the reporting player are excluded.
+- Added migration `0044_slot_schedule_exceptions.sql`. Removing a repeating occurrence through manager slot controls stores its template/date exception before deleting the slot; horizon materialization skips that occurrence. Replacing the schedule intentionally replaces its template and clears its old exceptions.
+- Added integration assertions for manager dispute alerts and persistent recurring-slot removal. Migration 0044 applied on November 9; the focused manager test and full server suite pass (79/79). Server/mobile typechecks, mobile lint, and diff validation also pass.

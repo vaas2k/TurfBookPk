@@ -206,3 +206,8 @@ This journal is intentionally separate from `TASK_JOURNAL.md`. It records visual
 - Refined player profile cards with clear action icons and location context, and rebuilt the vendor profile header around its real cover, logo, active state, and better-organized controls.
 - Added a dedicated vendor Help & Tutorials skeleton with categorized future lessons for verification, grounds, pitches, schedules, bookings, earnings, disputes, and support; tutorial actions currently show explicit coming-soon placeholders.
 - Verified the mobile TypeScript build, Expo lint, and diff formatting.
+
+## November 9, 2026 � onboarding refresh
+- Rebuilt the splash and three onboarding screens to match the supplied Figma/onboarding exports, including discovery ? booking ? community order, artwork, typography, spacing, controls, and native transitions.
+- Replaced the placeholder Expo logo references for app icon, Android foreground, favicon, and native splash with the supplied TurfBookPK logo. Updated the native splash background to dark.
+- Verified mobile TypeScript, targeted ESLint, and diff formatting. Native icon/splash changes require a new development build to appear; the React screens can refresh in the current development session.

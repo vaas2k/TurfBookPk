@@ -1,168 +1,60 @@
-import { useEffect, useState } from "react";
-import { View, Text, StyleSheet, Animated, Dimensions } from "react-native";
-import { router } from "expo-router";
-import { StatusBar } from "expo-status-bar";
-import { useAuthStore } from "@/store/authStore";
-import { useVendorStore } from "@/store/vendorStore";
-import { Ionicons } from "@expo/vector-icons";
-import { hasSeenOnboarding } from "@/lib/onboarding";
-import { SafeAreaView } from "react-native-safe-area-context";
-
-const { width, height } = Dimensions.get("window");
+import { useEffect, useState } from 'react';
+import { Animated, Image, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuthStore } from '@/store/authStore';
+import { useVendorStore } from '@/store/vendorStore';
+import { hasSeenOnboarding } from '@/lib/onboarding';
 
 export default function SplashScreen() {
-  const { isAuthenticated, isNewUser, isLoading, user, lastMode } =
-    useAuthStore();
+  const { isAuthenticated, isNewUser, isLoading, user, lastMode } = useAuthStore();
   const { isVendor } = useVendorStore();
   const [onboardingReady, setOnboardingReady] = useState(false);
   const [onboardingSeen, setOnboardingSeen] = useState(false);
-
-  const [fadeAnim] = useState(() => new Animated.Value(0));
-  const [scaleAnim] = useState(() => new Animated.Value(0.95));
+  const [fade] = useState(() => new Animated.Value(0));
+  const [scale] = useState(() => new Animated.Value(0.94));
 
   useEffect(() => {
     Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 800,
-        useNativeDriver: true,
-      }),
-      Animated.spring(scaleAnim, {
-        toValue: 1,
-        friction: 8,
-        tension: 40,
-        useNativeDriver: true,
-      }),
+      Animated.timing(fade, { toValue: 1, duration: 650, useNativeDriver: true }),
+      Animated.spring(scale, { toValue: 1, friction: 8, tension: 45, useNativeDriver: true }),
     ]).start();
-  }, [fadeAnim, scaleAnim]);
-  useEffect(() => {
-    hasSeenOnboarding().then((seen) => {
-      setOnboardingSeen(seen);
-      setOnboardingReady(true);
-    });
-  }, []);
+    hasSeenOnboarding().then(seen => { setOnboardingSeen(seen); setOnboardingReady(true); });
+  }, [fade, scale]);
 
   useEffect(() => {
     if (isLoading || !onboardingReady) return;
-
     const timer = setTimeout(() => {
-      if (!isAuthenticated && !onboardingSeen) {
-        router.replace("/(auth)/onboarding");
-      } else if (isAuthenticated && user) {
-        // Get the latest role and vendor status
-        if (lastMode === "vendor" && isVendor) {
-          router.replace("/(vendor)");
-        } else if (isNewUser) {
-          router.replace("/(auth)/profile-setup");
-        } else {
-          router.replace("/(player)");
-        }
-      } else {
-        router.replace("/(auth)/phone-input");
-      }
-    }, 2000); // slightly longer to appreciate the splash
-
+      if (!isAuthenticated && !onboardingSeen) router.replace('/(auth)/onboarding');
+      else if (isAuthenticated && user) {
+        if (lastMode === 'vendor' && isVendor) router.replace('/(vendor)');
+        else if (isNewUser) router.replace('/(auth)/profile-setup');
+        else router.replace('/(player)');
+      } else router.replace('/(auth)/phone-input');
+    }, 2000);
     return () => clearTimeout(timer);
-  }, [
-    isAuthenticated,
-    isNewUser,
-    isLoading,
-    isVendor,
-    lastMode,
-    user,
-    onboardingReady,
-    onboardingSeen,
-  ]);
+  }, [isAuthenticated, isNewUser, isLoading, isVendor, lastMode, user, onboardingReady, onboardingSeen]);
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar style="light" />
-
-      {/* Background glow effects */}
-      <View style={styles.glowTop} />
-      <View style={styles.glowBottom} />
-
-      <Animated.View
-        style={[
-          styles.content,
-          { opacity: fadeAnim, transform: [{ scale: scaleAnim }] },
-        ]}
-      >
-        <View style={styles.iconContainer}>
-          <Ionicons name="football" size={48} color="#10B981" />
-        </View>
-        <View style={styles.wordmark}>
-          <Text style={[styles.title, styles.titleGreen]}>TURF</Text>
-          <Text style={styles.title}>BOOKPK</Text>
-        </View>
-        <View style={styles.divider} />
-        <Text style={styles.subtitle}>Find your ground. Book your game.</Text>
-      </Animated.View>
-    </SafeAreaView>
-  );
+  return <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+    <StatusBar style="light" />
+    <View style={styles.lineOne}/><View style={styles.lineTwo}/><View style={styles.circle}/>
+    <Animated.View style={[styles.content, { opacity: fade, transform: [{ scale }] }]}>
+      <Image source={require('../../assets/images/turfbook-logo.png')} style={styles.logo} resizeMode="contain" />
+      <View style={styles.wordmark}><Text style={[styles.title, styles.green]}>TURF</Text><Text style={styles.title}>BOOKPK</Text></View>
+      <Text style={styles.subtitle}>Find your ground. Book your game.</Text>
+    </Animated.View>
+  </SafeAreaView>;
 }
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#12130F",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  glowTop: {
-    position: "absolute",
-    top: -height * 0.2,
-    left: -width * 0.2,
-    width: width * 0.8,
-    height: width * 0.8,
-    borderRadius: width * 0.4,
-    backgroundColor: "rgba(62, 175, 76, 0.12)",
-  },
-  glowBottom: {
-    position: "absolute",
-    bottom: -height * 0.1,
-    right: -width * 0.2,
-    width: width * 0.9,
-    height: width * 0.9,
-    borderRadius: width * 0.45,
-    backgroundColor: "rgba(62, 175, 76, 0.08)",
-  },
-  content: {
-    alignItems: "center",
-    zIndex: 10,
-  },
-  iconContainer: {
-    width: 96,
-    height: 96,
-    borderRadius: 32,
-    backgroundColor: "rgba(16, 185, 129, 0.15)",
-    borderWidth: 1,
-    borderColor: "rgba(16, 185, 129, 0.3)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 24,
-  },
-  title: {
-    color: "#F5F5F0",
-    fontSize: 36,
-    lineHeight: 36,
-    fontFamily: "BigShouldersDisplay_800ExtraBold",
-    letterSpacing: 0.7,
-  },
-  wordmark: { flexDirection: "row", alignItems: "center" },
-  titleGreen: { color: "#3EAF4C" },
-  divider: {
-    width: 40,
-    height: 4,
-    backgroundColor: "#3EAF4C",
-    borderRadius: 2,
-    marginTop: 16,
-    marginBottom: 16,
-  },
-  subtitle: {
-    color: "#A1A39D",
-    fontSize: 14,
-    fontFamily: "SpaceGrotesk_500Medium",
-    letterSpacing: 1.5,
-  },
+  safe:{flex:1,backgroundColor:'#11130F',justifyContent:'center',alignItems:'center',overflow:'hidden'},
+  content:{alignItems:'center',marginTop:-12,zIndex:1},
+  logo:{width:120,height:120,marginBottom:10},
+  wordmark:{flexDirection:'row',alignItems:'center'},
+  title:{color:'#FFFFFF',fontSize:50,lineHeight:55,fontFamily:'BigShouldersDisplay_800ExtraBold'},
+  green:{color:'#38AF4A'},
+  subtitle:{color:'#A5A7A1',fontSize:14,fontFamily:'SpaceGrotesk_500Medium',marginTop:12},
+  lineOne:{position:'absolute',height:1,width:'140%',backgroundColor:'#1C281B',transform:[{rotate:'24deg'}],top:'35%'},
+  lineTwo:{position:'absolute',height:1,width:'120%',backgroundColor:'#192419',transform:[{rotate:'-62deg'}],bottom:'28%'},
+  circle:{position:'absolute',width:124,height:124,borderRadius:62,borderWidth:1,borderColor:'#1C281B',right:-32,top:'8%'},
 });

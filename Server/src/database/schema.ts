@@ -1,4 +1,4 @@
-import { bigint, boolean, date, integer, jsonb, numeric, pgEnum, pgTable, text, time, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, date, integer, jsonb, numeric, pgEnum, pgTable, text, time, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 export const publicGroundCatalogRevision = pgTable('public_ground_catalog_revision', {
   id: integer('id').primaryKey(),
@@ -317,6 +317,14 @@ export const slotScheduleTemplates = pgTable('slot_schedule_templates', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const slotScheduleExceptions = pgTable('slot_schedule_exceptions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  templateId: uuid('template_id').notNull().references(() => slotScheduleTemplates.id, { onDelete: 'cascade' }),
+  slotDate: date('slot_date').notNull(),
+  actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [uniqueIndex('slot_schedule_exceptions_template_date_idx').on(table.templateId, table.slotDate)]);
 
 export const groundBlackoutDates = pgTable('ground_blackout_dates', {
   id: uuid('id').defaultRandom().primaryKey(),

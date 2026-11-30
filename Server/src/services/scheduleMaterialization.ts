@@ -1,7 +1,7 @@
 import { and, eq, gt, gte, inArray, lte, sql } from 'drizzle-orm';
 import { env } from '../configs/env.js';
 import { db } from '../database/client.js';
-import { groundBlackoutDates, grounds, slots, slotScheduleTemplates } from '../database/schema.js';
+import { groundBlackoutDates, grounds, slots, slotScheduleExceptions, slotScheduleTemplates } from '../database/schema.js';
 
 function todayInPakistan(): string { return new Date(Date.now() + 5 * 60 * 60_000).toISOString().slice(0, 10); }
 function hasStarted(date: string, time: string): boolean { return new Date(`${date}T${time.slice(0, 5)}:00+05:00`).getTime() <= Date.now(); }
@@ -24,13 +24,15 @@ export async function materializeSchedules(groundRows: (typeof grounds.$inferSel
     return (latestByTemplate.get(template.id) || '') >= expected.toISOString().slice(0, 10);
   });
   if (complete) return 0;
-  const [blackouts, existing] = await Promise.all([
+  const [blackouts, existing, exceptions] = await Promise.all([
     db.select({ groundId: groundBlackoutDates.groundId, date: groundBlackoutDates.date }).from(groundBlackoutDates).where(and(inArray(groundBlackoutDates.groundId, ids), gte(groundBlackoutDates.date, today), lte(groundBlackoutDates.date, lastDate))),
     db.select({ groundId: slots.groundId, pitchId: slots.pitchId, date: slots.date, startTime: slots.startTime, endTime: slots.endTime }).from(slots).where(and(inArray(slots.groundId, ids), gte(slots.date, today), lte(slots.date, lastDate))),
+    db.select({ templateId: slotScheduleExceptions.templateId, slotDate: slotScheduleExceptions.slotDate }).from(slotScheduleExceptions).where(and(inArray(slotScheduleExceptions.templateId, templates.map((template) => template.id)), gte(slotScheduleExceptions.slotDate, today), lte(slotScheduleExceptions.slotDate, lastDate))),
   ]);
   const key = (pitchId: string | null, date: string, startTime: string, endTime: string) => `${pitchId}|${date}|${startTime.slice(0, 5)}|${endTime.slice(0, 5)}`;
   const known = new Set(existing.map((row) => key(row.pitchId, row.date, row.startTime, row.endTime)));
   const closed = new Set(blackouts.map((row) => `${row.groundId}|${row.date}`));
+  const removed = new Set(exceptions.map((row) => `${row.templateId}|${row.slotDate}`));
   const byGround = new Map<string, typeof templates>();
   for (const template of templates) byGround.set(template.groundId, [...(byGround.get(template.groundId) || []), template]);
   const missing: (typeof slots.$inferInsert)[] = [];
@@ -43,7 +45,7 @@ export async function materializeSchedules(groundRows: (typeof grounds.$inferSel
         const slotDate = new Date(cursor); slotDate.setUTCDate(slotDate.getUTCDate() + template.startDayOffset);
         const slotEndDate = new Date(cursor); slotEndDate.setUTCDate(slotEndDate.getUTCDate() + template.endDayOffset);
         const actualDate = slotDate.toISOString().slice(0, 10);
-        if (hasStarted(actualDate, template.startTime) || closed.has(`${ground.id}|${actualDate}`)) continue;
+        if (hasStarted(actualDate, template.startTime) || closed.has(`${ground.id}|${actualDate}`) || removed.has(`${template.id}|${actualDate}`)) continue;
         const identity = key(template.pitchId, actualDate, template.startTime, template.endTime);
         if (known.has(identity)) continue;
         known.add(identity);

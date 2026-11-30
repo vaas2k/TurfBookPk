@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { randomInt } from 'node:crypto';
 import { after, test } from 'node:test';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import type { Response } from 'express';
 import { db, sql } from '../database/client.js';
-import { attendanceEvents, bookings, groundManagers, grounds, notifications, pitches, slots, users, vendors } from '../database/schema.js';
+import { attendanceEvents, bookings, financialDisputes, groundManagers, grounds, managerSlotActions, notifications, pitches, slots, slotScheduleExceptions, slotScheduleTemplates, users, vendors } from '../database/schema.js';
 import type { AuthenticatedRequest } from '../middleware/auth.js';
 import { BookingController } from './bookingController.js';
 import { ManagerController } from './managerController.js';
+import { materializeSchedules } from '../services/scheduleMaterialization.js';
 
 after(async () => { await sql.end(); });
 
@@ -55,13 +56,35 @@ test('assigned manager accepts invitation, checks in once, and loses access afte
     assert.ok(checked?.checkedInAt);
     assert.equal((await db.select().from(attendanceEvents).where(eq(attendanceEvents.bookingId, booking.id))).length, 1);
     await assert.rejects(bookingController.manualCheckIn(request(manager.id, { id: booking.id }, { code }), response));
+
+    const recurringStart = local(new Date(Date.now() + 120 * 60_000));
+    const recurringEnd = local(new Date(Date.now() + 180 * 60_000));
+    const weekday = new Date(`${recurringStart.date}T00:00:00Z`).getUTCDay();
+    const template = (await db.insert(slotScheduleTemplates).values({ groundId: ground.id, pitchId: pitch.id, days: [weekday], startTime: recurringStart.time, endTime: recurringEnd.time, endDayOffset: recurringEnd.date === recurringStart.date ? 0 : 1, price: 1000 }).returning())[0]!;
+    const recurringSlot = (await db.insert(slots).values({ groundId: ground.id, pitchId: pitch.id, date: recurringStart.date, endDate: recurringEnd.date, startTime: recurringStart.time, endTime: recurringEnd.time, price: 1000, scheduleTemplateId: template.id }).returning())[0]!;
+    await managerController.changeSlot(request(manager.id, { groundId: ground.id, slotId: recurringSlot.id }, { action: 'remove' }), response);
+    assert.equal((await db.select().from(slotScheduleExceptions).where(eq(slotScheduleExceptions.templateId, template.id))).length, 1);
+    await materializeSchedules([ground]);
+    assert.equal((await db.select().from(slots).where(eq(slots.id, recurringSlot.id))).length, 0);
+    assert.equal((await db.select().from(slots).where(eq(slots.scheduleTemplateId, template.id))).filter((item) => item.date === recurringStart.date).length, 0);
+
+    const disputeStart = local(new Date(Date.now() - 10 * 60_000));
+    await db.update(bookings).set({ date: disputeStart.date, startTime: disputeStart.time }).where(eq(bookings.id, booking.id));
+    await bookingController.openDispute(request(player.id, { id: booking.id }, { category: 'delayed_start', description: 'The match started late at the ground.' }), response);
+    assert.equal(body.dispute.status, 'waiting');
+    const alerts = await db.select().from(notifications).where(inArray(notifications.userId, [owner.id, manager.id]));
+    assert.equal(alerts.filter((item) => (item.data as { destination?: string } | null)?.destination === 'booking_details').length, 1);
+    assert.equal(alerts.filter((item) => (item.data as { destination?: string } | null)?.destination === 'manager_booking').length, 1);
     await managerController.revoke(request(owner.id, { id: assignmentId }), response);
     await assert.rejects(bookingController.managerDetail(request(manager.id, { id: booking.id }), response), (error: { code?: string }) => error.code === 'not_found');
   } finally {
     await db.delete(attendanceEvents).where(eq(attendanceEvents.bookingId, booking.id));
-    await db.delete(notifications).where(eq(notifications.userId, player.id));
+    await db.delete(notifications).where(inArray(notifications.userId, [owner.id, manager.id, player.id]));
+    await db.delete(financialDisputes).where(eq(financialDisputes.bookingId, booking.id));
     await db.delete(bookings).where(eq(bookings.id, booking.id));
-    await db.delete(slots).where(eq(slots.id, slot.id));
+    await db.delete(managerSlotActions).where(eq(managerSlotActions.groundId, ground.id));
+    await db.delete(slots).where(eq(slots.groundId, ground.id));
+    await db.delete(slotScheduleTemplates).where(eq(slotScheduleTemplates.groundId, ground.id));
     await db.delete(groundManagers).where(eq(groundManagers.groundId, ground.id));
     await db.delete(pitches).where(eq(pitches.id, pitch.id));
     await db.delete(grounds).where(eq(grounds.id, ground.id));

@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes, randomInt, randomUUID } from 'crypto';
 import { Response } from 'express';
-import { and, desc, eq, gte, inArray, isNull, lt, lte, or, sql as expression } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql as expression } from 'drizzle-orm';
 import { AuthenticatedRequest } from '../middleware/auth.js';
 import { AppError } from '../helpers/errors.js';
 import { db } from '../database/client.js';
@@ -496,10 +496,15 @@ export class BookingController {
       await tx.execute(expression`SELECT pg_advisory_xact_lock(hashtext(${bookingId}))`);
       const existing = (await tx.select({ id: financialDisputes.id }).from(financialDisputes).where(eq(financialDisputes.bookingId, bookingId)).limit(1))[0];
       if (existing) throw new AppError('dispute_exists', 'An issue is already open for this booking', 409);
-      return (await tx.insert(financialDisputes).values({ bookingId, playerId: current.booking.playerId, vendorId: current.booking.vendorId, status: 'waiting', category, description, vendorHoldAmount: current.booking.vendorAmount }).returning())[0]!;
+      const dispute = (await tx.insert(financialDisputes).values({ bookingId, playerId: current.booking.playerId, vendorId: current.booking.vendorId, status: 'waiting', category, description, vendorHoldAmount: current.booking.vendorAmount }).returning())[0]!;
+      const vendor = await tx.select({ userId: vendors.userId }).from(vendors).where(eq(vendors.id, current.booking.vendorId)).limit(1);
+      const managers = await tx.selectDistinct({ userId: users.id }).from(groundManagers).innerJoin(users, eq(users.phone, groundManagers.phone)).where(and(eq(groundManagers.vendorId, current.booking.vendorId), eq(groundManagers.groundId, current.booking.groundId), isNotNull(groundManagers.acceptedAt), isNull(groundManagers.revokedAt), eq(users.isSuspended, false)));
+      const recipients = new Map<string, 'booking_details' | 'manager_booking'>();
+      if (vendor[0]) recipients.set(vendor[0].userId, 'booking_details');
+      for (const manager of managers) if (manager.userId !== current.booking.playerId && !recipients.has(manager.userId)) recipients.set(manager.userId, 'manager_booking');
+      if (recipients.size) await tx.insert(notifications).values([...recipients].map(([userId, destination]) => ({ userId, type: 'dispute', title: 'Player reported a match issue', message: `Review the issue for ${current.ground.title} and send your response.`, data: { bookingId, disputeId: dispute.id, destination } })));
+      return dispute;
     });
-    const vendor = (await db.select({ userId: vendors.userId }).from(vendors).where(eq(vendors.id, current.booking.vendorId)).limit(1))[0];
-    if (vendor) await db.insert(notifications).values({ userId: vendor.userId, type: 'dispute', title: 'Player reported a match issue', message: `Review the issue for ${current.ground.title} and send your response.`, data: { bookingId, disputeId: created.id, destination: 'booking_details' } });
     response.status(201).json({ dispute: { id: created.id, status: created.status, category: created.category, description: created.description, created_at: created.createdAt.toISOString() } });
   };
   respondToDispute = async (request: AuthenticatedRequest, response: Response): Promise<void> => {

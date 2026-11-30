@@ -240,4 +240,6 @@ This is the working backlog from the 2026-09-08 project audit. Complete tasks in
 - [x] Let accepted managers view assigned bookings, scan a short-lived player QR or enter a fallback code, manage daily slots, and record match operations without financial access.
 - [x] Show an accepted manager a dedicated Manage tab in the player bottom navigation with assigned grounds, today's bookings, QR scanning, and per-ground slot access.
 - [x] Record attendance and manager slot actions; revoke access immediately and prevent duplicate check-ins and no-show strikes after check-in.
+- [x] Alert accepted ground managers when a player reports a match issue and route the alert to the manager booking screen.
+- [x] Keep a manager-removed repeating slot unavailable on that date during future schedule materialization.
 - [ ] Verify camera permission, QR scan, fallback code, assignment, revocation, and multi-ground access on physical Android and iPhone devices after applying migrations 0042 and 0043 and rebuilding the native app.

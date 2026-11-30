@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import { and, eq, isNull, or } from 'drizzle-orm';
 import { db } from '../database/client.js';
-import { groundManagers, grounds, managerSlotActions, pitches, slots, users, vendors } from '../database/schema.js';
+import { groundManagers, grounds, managerSlotActions, pitches, slots, slotScheduleExceptions, users, vendors } from '../database/schema.js';
 import { AppError } from '../helpers/errors.js';
 import { AuthenticatedRequest } from '../middleware/auth.js';
 import { normalizePhone } from '../services/otpService.js';
@@ -42,7 +42,10 @@ export class ManagerController {
       if (!slot) throw new AppError('not_found', 'Slot was not found', 404);
       if (bookingStart(slot.date, slot.startTime) <= new Date()) throw new AppError('slot_started', 'Past or started slots cannot be changed', 409);
       if (slot.isBooked || (slot.holdExpiresAt && slot.holdExpiresAt > new Date())) throw new AppError('slot_unavailable', 'Booked or payment-held slots cannot be changed', 409);
-      if (action === 'remove') await tx.delete(slots).where(eq(slots.id, slot.id));
+      if (action === 'remove') {
+        if (slot.scheduleTemplateId) await tx.insert(slotScheduleExceptions).values({ templateId: slot.scheduleTemplateId, slotDate: slot.date, actorId: request.auth!.userId }).onConflictDoNothing();
+        await tx.delete(slots).where(eq(slots.id, slot.id));
+      }
       else await tx.update(slots).set({ isBlocked: action !== 'unblock', isClubReserved: action === 'reserve', reservationNote: action === 'reserve' ? 'Reserved by ground manager' : null, updatedAt: new Date() }).where(eq(slots.id, slot.id));
       await tx.insert(managerSlotActions).values({ groundId, slotId, actorId: request.auth!.userId, action });
     });

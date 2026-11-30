@@ -71,6 +71,10 @@ export default function VendorNotificationsScreen() {
         );
       }
       const bookingId = notificationBookingId(item);
+      if (bookingId && item.data?.destination === 'manager_booking') {
+        router.push({ pathname: '/(player)/manager-booking', params: { id: bookingId } });
+        return;
+      }
       if (bookingId)
         router.push({
           pathname: "/(vendor)/booking/[id]",

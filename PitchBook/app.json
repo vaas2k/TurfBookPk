@@ -5,7 +5,7 @@
     "scheme": "turfbookpk",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/turfbook-logo.png",
     "userInterfaceStyle": "dark",
     "assetBundlePatterns": [
       "**/*"
@@ -16,8 +16,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundColor": "#4CAF50"
+        "foregroundImage": "./assets/images/turfbook-logo.png",
+        "backgroundColor": "#11130F"
       },
       "googleServicesFile": "./google-services.json",
       "package": "com.turfbookpk.app",
@@ -47,16 +47,16 @@
       ]
     },
     "web": {
-      "favicon": "./assets/images/favicon.png",
+      "favicon": "./assets/images/turfbook-logo.png",
       "bundler": "metro"
     },
     "plugins": [
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-icon.png",
+          "image": "./assets/images/turfbook-logo.png",
           "resizeMode": "contain",
-          "backgroundColor": "#4CAF50"
+          "backgroundColor": "#11130F"
         }
       ],
       [
