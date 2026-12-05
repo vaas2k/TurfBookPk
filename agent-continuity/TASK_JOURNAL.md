@@ -1937,3 +1937,52 @@
 - Player issue creation now atomically records the issue and notifies the vendor owner plus accepted, unrevoked managers assigned to that ground. Manager alerts open the manager booking from in-app or push notifications; suspended accounts and the reporting player are excluded.
 - Added migration `0044_slot_schedule_exceptions.sql`. Removing a repeating occurrence through manager slot controls stores its template/date exception before deleting the slot; horizon materialization skips that occurrence. Replacing the schedule intentionally replaces its template and clears its old exceptions.
 - Added integration assertions for manager dispute alerts and persistent recurring-slot removal. Migration 0044 applied on November 9; the focused manager test and full server suite pass (79/79). Server/mobile typechecks, mobile lint, and diff validation also pass.
+
+## 2026-11-30 — iOS push preparation
+
+- Confirmed the existing Expo push service, durable outbox, receipt processing, and `DeviceNotRegistered` cleanup are platform-neutral. Added a token-unregister endpoint and mobile sign-out cleanup for the device push token and local booking reminders.
+- Prevented a cold-start notification response from routing twice when the root auth/role state changes. Added `docs/IOS_PUSH_DEV_BUILD.md` with Apple-team linking, iPhone registration, build, and real-device test steps.
+- Server and mobile typechecks, mobile ESLint, and diff validation pass. EAS reached the Apple credential step after correcting its iOS encryption config; the Expo account currently has no linked Apple team or registered iPhone, so no iOS build or APNs delivery test has completed yet.
+- Added migration `0045_notification_preferences.sql` and authenticated read/update endpoints. The worker now respects booking, match-reminder, vendor-alert, and promotional push choices while preserving all in-app notifications and critical verification messages. Replaced the vendor's cosmetic switch with a real settings page shared with players; mobile caches the server choices for local reminders.
+- Applied migration 0045 to local PostgreSQL. Server build/typecheck, mobile typecheck/lint, and the 81-test backend suite passed; an added database test confirms opting out suppresses Expo delivery but keeps the in-app record. The test runner now serializes database integration files so shared outbox claims do not race across test files. Real APNs delivery remains pending the registered iPhone and Apple credentials.
+## 2026-12-04 - Play test-release preparation
+
+- Audited Android configuration and Play requirements. Found 120×120 configured launcher icon, an ignored generated native release project using debug signing, placeholder deletion actions, stale Supabase manifest values, and no published privacy/deletion URLs.
+- Added persistent account deletion request intake for authenticated players and vendors, plus an admin-only pending queue endpoint. Requests are idempotent and do not delete booking or financial records automatically.
+- Removed stale Supabase manifest values and documented test-AAB versus public-release requirements in `docs/PLAY_STORE_TEST_RELEASE.md`.
+- Applied migration 0046 locally. Server and mobile TypeScript checks passed. Release AAB and Play Console review remain outstanding.
+
+## 2026-12-04 - Privacy policy draft
+
+- Audited account, location, booking, vendor KYC, payments, push, uploads, and operational retention paths against Google's current privacy-policy requirements.
+- Drafted `docs/PRIVACY_POLICY_DRAFT.md` with explicit placeholders for the legal operator, contact address, actual providers, public URLs, and retention periods. It is not yet a published policy or a completed Play Console disclosure.
+
+## 2026-12-04 - Account deletion fulfilment
+
+- Added `/delete-account` public web request page with phone OTP and a no-account-creation confirmation API. Player/vendor profiles now show request status.
+- Admin Users page now shows deletion requests, live blockers, and a guarded completion action. Active bookings, unresolved payments/refunds/disputes, grounds, and vendor payouts block fulfilment.
+- Eligible fulfilment deletes sessions, push tokens, saved/recent grounds, billing/refund profiles, notifications, owned media and vendor KYC documents; it deidentifies the user and retains limited booking/payment/ledger history. A database trigger rejects new booking/payment inserts for deleted users.
+- Applied migrations 0047 and 0048 locally. Five focused deletion tests, the 87-test server suite, server/mobile/admin typechecks, mobile lint on changed profiles, server build, and admin production build passed. The public URL, final retention policy, and real SMS delivery remain deployment prerequisites.
+
+## 2026-12-04 - External deletion request delegated to TurfBookPK website
+
+- User chose the teammate-managed TurfBookPK website customer-support page for requests made outside the app. Removed the duplicate public OTP page and proxy routes from the internal admin panel.
+- Kept the in-app request and admin fulfilment flow. Added an admin-only action to record support requests after staff verify account ownership, with an audit note. Updated launch and privacy-policy draft text to refer to the website support URL once supplied.
+## 2026-12-04 - Local push delivery recovery
+
+- Investigated missing pushes on Android and iPhone. Both platforms had registered Expo tokens, but 11 notification outbox entries remained pending and no recent delivery receipts existed.
+- Found stale PostgreSQL advisory locks held by a worker using the same three-connection pool for locks and job queries. Moved worker locks to a separate small database pool and suppressed overlapping runs of the same job in one process.
+- Started a worker, released stale local lock connections, and verified all 11 queued entries were marked sent. Expo created five eligible delivery tickets, and all five receipts were checked; Android and iOS tokens remained registered. Physical-device display still needs user confirmation.
+- Documented that local API and worker must run together for remote push testing.
+
+## 2026-12-05 - Legal and support document handoff
+
+- Drafted player terms, cancellation/refund policy, vendor agreement, and a public account-deletion request page in `docs/legal/`, with one team handoff index linking the existing privacy-policy draft.
+- Matched the cancellation table to the current server policy and described refunds and vendor payouts as manual operations. Flagged unresolved business/legal decisions and provider fees rather than inventing timelines or contract terms.
+- Publication and in-app/store links wait for team approval, confirmed operator/contact/retention details, live payment terms, and a working website deletion intake.
+
+## 2026-12-05 - Clink sandbox callback authentication
+
+- Clink confirmed that successful-payment callbacks contain the 18-digit `Clink_ID` and `Payment_DateTime`, without `Payment_Status`, and may retry up to five times after delivery failure.
+- Added optional server-only `CLINK_CALLBACK_SECRET`. When configured, the sandbox callback requires `X-TurfBookPK-Webhook-Token` before payment lookup; missing/wrong tokens receive HTTP 401 and cannot change a booking. The explicit unsigned local sandbox mode remains available only when no callback secret is set.
+- Added focused authentication, startup and integration checks plus a local curl test guide in `docs/payment-gateway/ACKNOWLEDGMENT_AUTH_TEST.md`. Four isolated checks, server typecheck and build passed. `curl` against the real callback handler returned HTTP 401 and `Status_Code: 0` for missing and wrong secret headers. After Docker started, all 88 existing server tests passed. The expanded database-backed HTTP integration test then passed: authenticated paid callback returned code 1, duplicate returned code 2, and exactly one booking confirmation, ledger entry and payment event were recorded. Provider confirmation of the header name, retry success codes and timestamp timezone is still required; live mode remains blocked by the existing payment guards.

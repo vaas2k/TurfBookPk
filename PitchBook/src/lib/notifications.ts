@@ -11,11 +11,13 @@ if (!isExpoGoRuntime) {
   Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true }) });
 }
 const PREFERENCES_KEY = 'pitchbook.notification-preferences';
+const handledResponseIds = new Set<string>();
 const reminderKey = (bookingId: string) => `pitchbook.reminders.${bookingId}`;
 export type NotificationPreferences = { bookingUpdates: boolean; matchReminders: boolean; vendorAlerts: boolean; promotions: boolean };
 const defaults: NotificationPreferences = { bookingUpdates: true, matchReminders: true, vendorAlerts: true, promotions: false };
 export async function getNotificationPreferences(): Promise<NotificationPreferences> { const raw = await AsyncStorage.getItem(PREFERENCES_KEY); return raw ? { ...defaults, ...JSON.parse(raw) } : defaults; }
 export async function setNotificationPreferences(value: NotificationPreferences): Promise<void> { await AsyncStorage.setItem(PREFERENCES_KEY, JSON.stringify(value)); }
+export async function clearCachedNotificationPreferences(): Promise<void> { await AsyncStorage.removeItem(PREFERENCES_KEY); }
 
 export async function registerForPushNotifications(): Promise<string | null> {
   try {
@@ -41,15 +43,24 @@ export function listenForNotificationResponses(onOpen: (data: NotificationNaviga
   // Remote response listeners are only installed in an app-owned native build.
   // This keeps Expo Go usable while local/in-app notifications remain available.
   if (isExpoGoRuntime) return () => undefined;
+  let active = true;
   const open = (response: Notifications.NotificationResponse) => {
+    if (!active) return;
+    const responseId = `${response.notification.request.identifier}:${response.actionIdentifier}`;
+    if (handledResponseIds.has(responseId)) return;
     const data = response.notification.request.content.data as NotificationNavigationData | undefined;
-    if (data && (typeof data.bookingId === 'string' || typeof data.paymentId === 'string' || data.destination === 'vendor_verification' || data.destination === 'ground_verification')) onOpen(data);
+    if (data && (typeof data.bookingId === 'string' || typeof data.paymentId === 'string' || data.destination === 'vendor_verification' || data.destination === 'ground_verification')) {
+      handledResponseIds.add(responseId);
+      if (handledResponseIds.size > 100) handledResponseIds.delete(handledResponseIds.values().next().value!);
+      onOpen(data);
+      void Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
+    }
   };
   const subscription = Notifications.addNotificationResponseReceivedListener(open);
   void Notifications.getLastNotificationResponseAsync().then((response) => {
     if (response) open(response);
   }).catch(() => undefined);
-  return () => subscription.remove();
+  return () => { active = false; subscription.remove(); };
 }
 
 export async function scheduleBookingReminders(booking: BookingProfile): Promise<void> {
@@ -69,3 +80,9 @@ export async function scheduleBookingReminders(booking: BookingProfile): Promise
   await AsyncStorage.setItem(reminderKey(booking.id), JSON.stringify(ids));
 }
 export async function cancelBookingReminders(bookingId: string): Promise<void> { const raw = await AsyncStorage.getItem(reminderKey(bookingId)); if (raw) await Promise.all(JSON.parse(raw).map((id: string) => Notifications.cancelScheduledNotificationAsync(id))); await AsyncStorage.removeItem(reminderKey(bookingId)); }
+
+export async function clearAllBookingReminders(): Promise<void> {
+  const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith('pitchbook.reminders.'));
+  await Notifications.cancelAllScheduledNotificationsAsync();
+  if (keys.length) await AsyncStorage.multiRemove(keys);
+}

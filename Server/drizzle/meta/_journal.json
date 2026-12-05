@@ -316,6 +316,34 @@
       "when": 1794268802000,
       "tag": "0044_slot_schedule_exceptions",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796040000000,
+      "tag": "0045_notification_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796400000000,
+      "tag": "0046_account_deletion_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796400001000,
+      "tag": "0047_account_deletion_fulfilment",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796400002000,
+      "tag": "0048_reject_deleted_player_writes",
+      "breakpoints": true
     }
   ]
 }

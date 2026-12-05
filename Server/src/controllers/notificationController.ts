@@ -1,10 +1,11 @@
 import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
 import { Response } from 'express';
 import { db } from '../database/client.js';
-import { notifications, pushTokens } from '../database/schema.js';
+import { notifications, pushTokens, users } from '../database/schema.js';
 import { AppError } from '../helpers/errors.js';
 import { AuthenticatedRequest } from '../middleware/auth.js';
 import { nextPaginationCursor, parsePaginationCursor } from '../services/paginationCursor.js';
+import { parseNotificationPreferences } from '../services/notificationPreferences.js';
 
 function notificationId(value: string | string[] | undefined): string {
   if (typeof value !== 'string' || !value) throw new AppError('invalid_request', 'Notification id is required', 422);
@@ -32,6 +33,28 @@ export class NotificationController {
     if (!/^ExponentPushToken\[.+\]$|^ExpoPushToken\[.+\]$/.test(token)) throw new AppError('invalid_push_token', 'A valid Expo push token is required', 422);
     await db.insert(pushTokens).values({ userId: request.auth.userId, token, platform, updatedAt: new Date() }).onConflictDoUpdate({ target: pushTokens.token, set: { userId: request.auth.userId, platform, updatedAt: new Date() } });
     response.status(204).send();
+  };
+  unregisterPushToken = async (request: AuthenticatedRequest, response: Response): Promise<void> => {
+    if (!request.auth) throw new AppError('unauthorized', 'Authentication is required', 401);
+    const token = typeof request.body?.token === 'string' ? request.body.token.trim() : '';
+    if (!/^ExponentPushToken\[.+\]$|^ExpoPushToken\[.+\]$/.test(token)) throw new AppError('invalid_push_token', 'A valid Expo push token is required', 422);
+    await db.delete(pushTokens).where(and(eq(pushTokens.token, token), eq(pushTokens.userId, request.auth.userId)));
+    response.status(204).send();
+  };
+  getPreferences = async (request: AuthenticatedRequest, response: Response): Promise<void> => {
+    if (!request.auth) throw new AppError('unauthorized', 'Authentication is required', 401);
+    const [user] = await db.select({ preferences: users.notificationPreferences }).from(users).where(eq(users.id, request.auth.userId)).limit(1);
+    if (!user) throw new AppError('not_found', 'Account was not found', 404);
+    response.json({ preferences: user.preferences });
+  };
+  updatePreferences = async (request: AuthenticatedRequest, response: Response): Promise<void> => {
+    if (!request.auth) throw new AppError('unauthorized', 'Authentication is required', 401);
+    let preferences;
+    try { preferences = parseNotificationPreferences(request.body); }
+    catch { throw new AppError('invalid_notification_preferences', 'Choose true or false for each notification setting', 422); }
+    const [user] = await db.update(users).set({ notificationPreferences: preferences, updatedAt: new Date() }).where(eq(users.id, request.auth.userId)).returning({ preferences: users.notificationPreferences });
+    if (!user) throw new AppError('not_found', 'Account was not found', 404);
+    response.json({ preferences: user.preferences });
   };
   list = async (request: AuthenticatedRequest, response: Response): Promise<void> => {
     if (!request.auth) throw new AppError('unauthorized', 'Authentication is required', 401);

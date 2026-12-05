@@ -1,4 +1,31 @@
 import { apiRequest } from './client';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { NotificationPreferences } from '@/lib/notifications';
+
+const REGISTERED_PUSH_TOKEN_KEY = 'turfbookpk.registered-push-token';
+const PREFERENCES_KEY = 'pitchbook.notification-preferences';
+
+type ServerNotificationPreferences = { booking_updates: boolean; match_reminders: boolean; vendor_alerts: boolean; promotions: boolean };
+function toMobilePreferences(value: ServerNotificationPreferences): NotificationPreferences {
+  return { bookingUpdates: value.booking_updates, matchReminders: value.match_reminders, vendorAlerts: value.vendor_alerts, promotions: value.promotions };
+}
+function toServerPreferences(value: NotificationPreferences): ServerNotificationPreferences {
+  return { booking_updates: value.bookingUpdates, match_reminders: value.matchReminders, vendor_alerts: value.vendorAlerts, promotions: value.promotions };
+}
+
+export async function getPushPreferences(): Promise<NotificationPreferences> {
+  const response = await apiRequest<{ preferences: ServerNotificationPreferences }>('/notifications/preferences');
+  const preferences = toMobilePreferences(response.preferences);
+  await AsyncStorage.setItem(PREFERENCES_KEY, JSON.stringify(preferences));
+  return preferences;
+}
+
+export async function updatePushPreferences(value: NotificationPreferences): Promise<NotificationPreferences> {
+  const response = await apiRequest<{ preferences: ServerNotificationPreferences }>('/notifications/preferences', { method: 'PUT', data: toServerPreferences(value) });
+  const preferences = toMobilePreferences(response.preferences);
+  await AsyncStorage.setItem(PREFERENCES_KEY, JSON.stringify(preferences));
+  return preferences;
+}
 
 export interface AppNotification { id: string; type: string; title: string; message: string; data?: { bookingId?: string; booking_id?: string; paymentId?: string; orderId?: string; order_id?: string; groundId?: string; ground_id?: string; destination?: 'vendor_verification' | 'ground_verification' | 'manager_booking'; area?: string; action?: string } | null; isRead: boolean; createdAt: string; }
 
@@ -31,4 +58,12 @@ export async function markAllNotificationsRead(): Promise<void> {
 
 export async function registerPushToken(token: string, platform: string): Promise<void> {
   await apiRequest('/notifications/push-token', { method: 'POST', data: { token, platform } });
+  await AsyncStorage.setItem(REGISTERED_PUSH_TOKEN_KEY, token);
+}
+
+export async function unregisterPushToken(): Promise<void> {
+  const token = await AsyncStorage.getItem(REGISTERED_PUSH_TOKEN_KEY);
+  if (!token) return;
+  await apiRequest('/notifications/push-token', { method: 'DELETE', data: { token } });
+  await AsyncStorage.removeItem(REGISTERED_PUSH_TOKEN_KEY);
 }

@@ -11,6 +11,7 @@ import { sendExpoPush } from '../services/expoPushService.js';
 import { decryptPaymentValue, encryptPaymentValue, identifierLastFour, paymentIdentifierFingerprint } from '../services/sensitiveData.js';
 import { errorMetadata, logEvent, redactOperationalData } from '../services/operationalLogger.js';
 import { expiryRetryDelayMs, MAX_EXPIRY_ATTEMPTS } from '../services/paymentExpiryRetry.js';
+import { isClinkCallbackAuthorized } from '../services/clinkCallbackAuth.js';
 
 function requestId(response: Response): string | null { return typeof response.locals.requestId === 'string' ? response.locals.requestId : null; }
 function paymentResponse(response: Response, body: Record<string, unknown>, message: string, workflowStage: string, nextAction: string, status = 200): void {
@@ -146,7 +147,14 @@ export class PaymentController {
   acknowledge = async (request: AuthenticatedRequest, response: Response): Promise<void> => {
     const fail = (message: string) => response.json([{ Status_Code: '0', Status_Desc: message.slice(0, 200) }]);
     try {
-      if (env.paymentProvider !== 'clink' || env.paymentEnvironment !== 'sandbox' || !env.clinkAllowUnverifiedSandboxAck) return void fail('Sandbox acknowledgment is disabled.');
+      if (env.paymentProvider !== 'clink' || env.paymentEnvironment !== 'sandbox' || (!env.clinkCallbackSecret && !env.clinkAllowUnverifiedSandboxAck)) return void fail('Sandbox acknowledgment is disabled.');
+      if (env.clinkCallbackSecret) {
+        const supplied = request.get('X-TurfBookPK-Webhook-Token') || '';
+        if (!isClinkCallbackAuthorized(supplied, env.clinkCallbackSecret)) {
+          logEvent('warn', 'clink_acknowledgment_unauthorized', { request_id: requestId(response) });
+          return void response.status(401).json([{ Status_Code: '0', Status_Desc: 'Unauthorized acknowledgment.' }]);
+        }
+      }
       const body = typeof request.body === 'string' ? JSON.parse(request.body) as Record<string, unknown> : request.body as Record<string, unknown>;
       const clinkId = typeof body?.Clink_ID === 'string' ? body.Clink_ID.trim() : '';
       if (!/^\d{18}$/.test(clinkId)) return void fail('Invalid Clink ID.');

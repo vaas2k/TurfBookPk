@@ -15,5 +15,7 @@ export function createAuthRouter(controller: AuthController, tokenService: Token
   router.post('/logout', requireJsonBody, controller.logout);
   router.get('/me', requireAuth(tokenService), controller.me);
   router.patch('/me', requireAuth(tokenService), controller.updateMe);
+  router.get('/me/deletion-request', requireAuth(tokenService), controller.deletionRequest);
+  router.post('/me/deletion-request', requireAuth(tokenService), controller.requestDeletion);
   return router;
 }

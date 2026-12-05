@@ -10,6 +10,7 @@ interface RateLimitOptions {
   code: string;
   message: string;
   scope?: string;
+  identity?: (request: Request) => string;
 }
 
 interface RateLimitEntry {
@@ -24,7 +25,7 @@ export function createRateLimiter(options: RateLimitOptions) {
   const scope = options.scope || options.code;
   return (request: Request, response: Response, next: NextFunction): void => {
     if (env.loadTestRateLimitBypass) return next();
-    const ip = request.ip || request.socket.remoteAddress || 'unknown';
+    const ip = options.identity?.(request) || request.ip || request.socket.remoteAddress || 'unknown';
     const key = `turfbookpk:rate:v1:${scope}:${createHash('sha256').update(ip).digest('hex')}`;
     const now = Date.now();
     void (async () => {

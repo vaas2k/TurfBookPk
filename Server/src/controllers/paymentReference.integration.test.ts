@@ -6,7 +6,7 @@ import { after, test } from 'node:test';
 import { eq } from 'drizzle-orm';
 import type { Response } from 'express';
 import { db, sql } from '../database/client.js';
-import { adminAuditLogs, bookings, grounds, paymentAttempts, paymentBillingProfiles, refreshSessions, slots, users, vendors } from '../database/schema.js';
+import { adminAuditLogs, bookings, grounds, ledgerEntries, notifications, paymentAttempts, paymentBillingProfiles, paymentEvents, refreshSessions, slots, users, vendors } from '../database/schema.js';
 import { env } from '../configs/env.js';
 import jwt from 'jsonwebtoken';
 import type { AuthenticatedRequest } from '../middleware/auth.js';
@@ -133,11 +133,17 @@ test('parallel reference requests make only one provider generation call', async
     assert.equal(stillPending?.status, 'pending');
 
     const sandboxPort = await availablePort();
-    sandboxApi = spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], { cwd: process.cwd(), env: { ...process.env, PORT: String(sandboxPort), CLINK_ALLOW_UNVERIFIED_SANDBOX_ACK: 'true' }, stdio: 'ignore' });
+    const callbackSecret = 'sandbox-callback-secret-for-integration-test-2026';
+    sandboxApi = spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], { cwd: process.cwd(), env: { ...process.env, PORT: String(sandboxPort), CLINK_ALLOW_UNVERIFIED_SANDBOX_ACK: 'false', CLINK_CALLBACK_SECRET: callbackSecret }, stdio: 'ignore' });
     const sandboxRoot = `http://127.0.0.1:${sandboxPort}/api`;
     await waitForTestApi(sandboxApi, sandboxRoot);
     const callbackUrl = `${sandboxRoot}/payments/clink/acknowledgment`;
-    const callback = (body: string) => fetch(callbackUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body });
+    const callback = (body: string, token = callbackSecret) => fetch(callbackUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain', 'X-TurfBookPK-Webhook-Token': token }, body });
+    const validBody = JSON.stringify({ Clink_ID: saved.providerReference, Payment_DateTime: '2026-10-30 12:00:00' });
+    assert.equal((await callback(validBody, '')).status, 401);
+    assert.equal((await callback(validBody, 'wrong-token')).status, 401);
+    const [afterUnauthorizedCallbacks] = await db.select().from(paymentAttempts).where(eq(paymentAttempts.id, attempt.id));
+    assert.equal(afterUnauthorizedCallbacks?.status, 'pending');
     assert.equal((await (await callback('{invalid')).json())[0].Status_Code, '0');
     assert.equal((await (await callback(JSON.stringify({ Clink_ID: saved.providerReference, Payment_DateTime: '2026-02-31 12:00:00' }))).json())[0].Status_Code, '0');
     assert.equal((await (await callback(JSON.stringify({ Clink_ID: '999999999999999999', Payment_DateTime: '2026-10-30 12:00:00' }))).json())[0].Status_Code, '0');
@@ -157,6 +163,23 @@ test('parallel reference requests make only one provider generation call', async
     await db.update(slots).set({ isBlocked: false, heldBy: player.id, holdBookingId: booking.id, holdExpiresAt: new Date(Date.now() + 5_400_000) }).where(eq(slots.id, slot.id));
     await assert.rejects(controller.generateReference(request, responseCapture().response), (error: any) => error.code === 'payment_window_not_open');
     assert.equal(providerCalls, 1);
+
+    // Exercise the paid and retried provider callback through the real HTTP route.
+    const freshExpiry = new Date(Date.now() + 15 * 60_000);
+    await db.update(paymentAttempts).set({ providerReference: saved.providerReference, consumerNumber: saved.consumerNumber, expiresAt: freshExpiry }).where(eq(paymentAttempts.id, attempt.id));
+    await db.update(bookings).set({ isRecurringReservation: false, paymentWindowOpensAt: null, reservationExpiresAt: null, holdExpiresAt: freshExpiry }).where(eq(bookings.id, booking.id));
+    await db.update(slots).set({ holdExpiresAt: freshExpiry }).where(eq(slots.id, slot.id));
+    const paidBody = JSON.stringify({ Clink_ID: saved.providerReference, Payment_DateTime: new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Karachi' }) });
+    const firstAck = await callback(paidBody);
+    assert.equal(firstAck.status, 200);
+    assert.equal((await firstAck.json())[0].Status_Code, '1');
+    const duplicateAck = await callback(paidBody);
+    assert.equal(duplicateAck.status, 200);
+    assert.equal((await duplicateAck.json())[0].Status_Code, '2');
+    assert.equal((await db.select().from(paymentAttempts).where(eq(paymentAttempts.id, attempt.id)))[0]?.status, 'paid');
+    assert.equal((await db.select().from(bookings).where(eq(bookings.id, booking.id)))[0]?.status, 'confirmed');
+    assert.equal((await db.select().from(ledgerEntries).where(eq(ledgerEntries.bookingId, booking.id))).length, 1);
+    assert.equal((await db.select().from(paymentEvents).where(eq(paymentEvents.paymentAttemptId, attempt.id))).length, 1);
   } finally {
     api?.kill();
     sandboxApi?.kill();
@@ -165,6 +188,10 @@ test('parallel reference requests make only one provider generation call', async
     await db.delete(refreshSessions).where(eq(refreshSessions.userId, admin.id));
     await db.delete(adminAuditLogs).where(eq(adminAuditLogs.actorId, admin.id));
     await db.delete(paymentBillingProfiles).where(eq(paymentBillingProfiles.userId, player.id));
+    await db.delete(notifications).where(eq(notifications.userId, player.id));
+    await db.delete(notifications).where(eq(notifications.userId, owner.id));
+    await db.delete(paymentEvents).where(eq(paymentEvents.paymentAttemptId, attempt.id));
+    await db.delete(ledgerEntries).where(eq(ledgerEntries.bookingId, booking.id));
     await db.delete(paymentAttempts).where(eq(paymentAttempts.id, attempt.id));
     await db.update(slots).set({ heldBy: null, holdBookingId: null, holdExpiresAt: null, isBlocked: false }).where(eq(slots.id, slot.id));
     await db.delete(bookings).where(eq(bookings.id, booking.id));

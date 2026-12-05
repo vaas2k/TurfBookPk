@@ -11,6 +11,8 @@ import {
   verifyOtp,
 } from '@/lib/api/auth';
 import { ApiError, setAccessToken } from '@/lib/api/client';
+import { unregisterPushToken } from '@/lib/api/notifications';
+import { clearAllBookingReminders, clearCachedNotificationPreferences } from '@/lib/notifications';
 
 export interface UserProfile {
   id: string;
@@ -157,8 +159,11 @@ export const useAuthStore = create<AuthState>()(
           const preferredMode = currentUserId ? get().lastModeByUser[currentUserId] ?? get().role : get().role;
         set({ isLoading: true });
         try {
+          await unregisterPushToken().catch(() => undefined);
           await apiSignOut();
         } finally {
+          await clearAllBookingReminders().catch(() => undefined);
+          await clearCachedNotificationPreferences().catch(() => undefined);
           setAccessToken(null);
           set({ ...initialState, lastMode: preferredMode, lastModeByUser: get().lastModeByUser, isLoading: false });
           useVendorStore.getState().clearVendor();

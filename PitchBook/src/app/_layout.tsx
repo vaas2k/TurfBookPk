@@ -14,7 +14,7 @@ import { AppDialogHost } from '@/components/ui/app-dialog';
 import { useAppearanceStore } from '@/store/appearanceStore';
 import { colorScheme } from 'nativewind';
 import { listenForNotificationResponses, registerForPushNotifications } from '@/lib/notifications';
-import { registerPushToken } from '@/lib/api/notifications';
+import { getPushPreferences, registerPushToken } from '@/lib/api/notifications';
 import { preloadHomeFeedCache } from '@/lib/home-feed-cache';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
@@ -95,6 +95,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (!currentUser) return;
     let active = true;
+    void getPushPreferences().catch(() => undefined);
     void registerForPushNotifications().then(async (token) => {
       if (active && token) await registerPushToken(token, Platform.OS);
     }).catch(() => undefined);

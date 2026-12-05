@@ -120,6 +120,7 @@ export const env = {
   clinkConsumerId: integerInRange('CLINK_CONSUMER_ID', 77, 1, 2_147_483_647),
   clinkBillerPrefix: process.env.CLINK_BILLER_PREFIX || '100806',
   clinkAllowUnverifiedSandboxAck: booleanValue('CLINK_ALLOW_UNVERIFIED_SANDBOX_ACK'),
+  clinkCallbackSecret: process.env.CLINK_CALLBACK_SECRET || '',
 };
 
 if (isProduction && !env.redisUrl) throw new Error('REDIS_URL is required in production for shared rate limiting');
@@ -133,6 +134,7 @@ if (!['mock', 'clink'].includes(env.paymentProvider)) throw new Error('PAYMENT_P
 if (!['sandbox', 'live'].includes(env.paymentEnvironment)) throw new Error('PAYMENT_ENVIRONMENT must be sandbox or live');
 if (isProduction && env.paymentProvider === 'mock') throw new Error('Mock payments are forbidden in production');
 if (isProduction && env.clinkAllowUnverifiedSandboxAck) throw new Error('Unsigned Clink acknowledgments are forbidden in production');
+if (env.clinkCallbackSecret && env.clinkCallbackSecret.length < 32) throw new Error('CLINK_CALLBACK_SECRET must contain at least 32 characters');
 if (env.paymentProvider === 'clink') {
   if (!env.clinkUsername || !env.clinkPassword) throw new Error('CLINK_USERNAME and CLINK_PASSWORD are required for Clink');
   if (!/^\d{6}$/.test(env.clinkBillerPrefix)) throw new Error('CLINK_BILLER_PREFIX must contain exactly 6 digits');

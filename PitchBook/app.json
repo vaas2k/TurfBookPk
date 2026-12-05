@@ -12,7 +12,13 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.turfbookpk.app"
+      "bundleIdentifier": "com.turfbookpk.app",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -85,8 +91,6 @@
       "expo-secure-store"
     ],
     "extra": {
-      "supabaseUrl": "https://mkbpajohoxdezdmiomhb.supabase.co",
-      "supabaseAnonKey": "sb_publishable_0ic_xzfC_mmP3Ub85hsh7A_4VAeRJDt",
       "eas": {
         "projectId": "e19abcb9-e1d7-415a-a0e3-04215495d9ae"
       }

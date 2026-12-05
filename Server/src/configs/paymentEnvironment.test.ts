@@ -45,3 +45,9 @@ test('production refuses missing database and weak authentication secrets', () =
   assert.equal(weakJwt.status, 1);
   assert.match(weakJwt.stderr, /JWT_ACCESS_SECRET must contain at least 32 characters/);
 });
+
+test('Clink callback secret must be long enough when configured', () => {
+  const rejected = inspectStartup('false', { CLINK_CALLBACK_SECRET: 'too-short' });
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /CLINK_CALLBACK_SECRET must contain at least 32 characters/);
+});

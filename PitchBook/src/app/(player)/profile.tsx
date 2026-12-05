@@ -18,6 +18,7 @@ import VendorVerificationFlow, { VendorBaseData } from "@/components/vendor/Vend
 import { playerThemes } from "@/theme/playerTheme";
 import { IconButton } from "@/components/ui/icon-button";
 import { getMyManagerAssignments } from '@/lib/api/managers';
+import { getAccountDeletionRequest, requestAccountDeletion } from '@/lib/api/auth';
 
 export default function ProfileScreen() {
   const { openVendorVerification } = useLocalSearchParams<{ openVendorVerification?: string }>();
@@ -27,8 +28,10 @@ export default function ProfileScreen() {
   const theme = playerThemes.dark;
   const [showVendorModal, setShowVendorModal] = useState(false);
   const [hasManagerAccess, setHasManagerAccess] = useState(false);
+  const [deletionStatus, setDeletionStatus] = useState<string | null>(null);
   useEffect(() => { if (openVendorVerification === '1') setShowVendorModal(true); }, [openVendorVerification]);
   useFocusEffect(useCallback(() => { if (!user) return; void getMyManagerAssignments().then((items) => setHasManagerAccess(items.length > 0)).catch(() => undefined); }, [user]));
+  useFocusEffect(useCallback(() => { if (!user) return; void getAccountDeletionRequest().then((result) => setDeletionStatus(result.status)).catch(() => undefined); }, [user]));
   const initials = (profile?.full_name || "User")
     .split(" ")
     .map((part) => part[0])
@@ -200,7 +203,7 @@ export default function ProfileScreen() {
           </Text>
           <View className="rounded-[18px] overflow-hidden" style={{ backgroundColor: theme.surface }}>
             {row("Notification Alerts", () =>
-              router.push("/(player)/notifications"),
+              router.push("/(player)/notification-settings"),
             )}
             {/* Theme switch is intentionally paused: TurfBookPK is dark-only for now. */}
             {/* <View className="min-h-[64px] px-4 flex-row items-center border-b" style={{ borderBottomColor: theme.border }}>
@@ -277,13 +280,14 @@ export default function ProfileScreen() {
           <View className="rounded-[18px] overflow-hidden mt-7" style={{ backgroundColor: theme.surface }}>
             {row("Log Out", handleLogout)}
             {row(
-              "Delete Account",
-              () =>
-                appDialog.alert(
-                  "Delete account",
-                  "Account deletion is not available in this MVP. Please contact support.",
-                  [{ text: "OK" }],
-                ),
+              deletionStatus ? "Deletion requested" : "Delete Account",
+              () => appDialog.alert('Request account deletion', 'Your request will be reviewed. Outstanding bookings, refunds, and legally required financial records may need to be resolved or retained. You can keep using the app while the request is reviewed.', [
+                { text: 'Keep account', style: 'cancel' },
+                { text: 'Request deletion', style: 'destructive', onPress: async () => {
+                  try { const result = await requestAccountDeletion(); setDeletionStatus(result.status); setTimeout(() => appDialog.alert('Request received', result.message), 0); }
+                  catch { setTimeout(() => appDialog.alert('Unable to send request', 'Please try again or contact support@turfbookpk.com.'), 0); }
+                } },
+              ]),
               undefined,
               true,
             )}

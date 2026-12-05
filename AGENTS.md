@@ -40,6 +40,8 @@ npm install
 npm run dev
 ```
 
+For local push notifications, run `npm run worker:dev` in a second `Server/` terminal. The API stores notifications and queues pushes; only the worker sends them to Expo. Native Android/iOS development builds are required for remote push.
+
 ### Admin panel
 
 ```bash

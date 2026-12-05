@@ -1,8 +1,9 @@
 import { db, sql } from '../database/client.js';
-import { notificationOutbox, notifications } from '../database/schema.js';
+import { notificationOutbox, notifications, users } from '../database/schema.js';
 import { deliverExpoPush } from './expoPushService.js';
 import { errorMetadata, logEvent } from './operationalLogger.js';
 import { eq } from 'drizzle-orm';
+import { defaultNotificationPreferences, pushPreferenceFor } from './notificationPreferences.js';
 
 export const MAX_PUSH_ATTEMPTS = 6;
 export function retryDelayMs(attempt: number): number {
@@ -34,14 +35,19 @@ export async function claimDuePushJobs(onlyNotificationId: string | null = null)
 
 export async function processNotificationOutbox(onlyNotificationId: string | null = null, deliver: typeof deliverExpoPush = deliverExpoPush): Promise<{ sent: number; retried: number; dead: number }> {
   const claimed = await claimDuePushJobs(onlyNotificationId);
+  if (claimed.length) logEvent('info', 'notification_outbox_claimed', { count: claimed.length });
   const result = { sent: 0, retried: 0, dead: 0 };
   for (const job of claimed) {
     try {
-      const [notification] = await db.select().from(notifications).where(eq(notifications.id, job.notification_id)).limit(1);
-      if (notification) {
-        const data = notification.data && typeof notification.data === 'object' && !Array.isArray(notification.data)
-          ? Object.fromEntries(Object.entries(notification.data).filter((entry): entry is [string, string] => typeof entry[1] === 'string')) : undefined;
-        await deliver({ userIds: [notification.userId], title: notification.title, body: pushBody(notification.type, notification.message), ...(data ? { data } : {}) });
+      const [row] = await db.select({ notification: notifications, preferences: users.notificationPreferences }).from(notifications).innerJoin(users, eq(users.id, notifications.userId)).where(eq(notifications.id, job.notification_id)).limit(1);
+      if (row) {
+        const { notification } = row;
+        const preference = pushPreferenceFor(notification.type, notification.title);
+        if (!preference || (row.preferences ?? defaultNotificationPreferences)[preference]) {
+          const data = notification.data && typeof notification.data === 'object' && !Array.isArray(notification.data)
+            ? Object.fromEntries(Object.entries(notification.data).filter((entry): entry is [string, string] => typeof entry[1] === 'string')) : undefined;
+          await deliver({ userIds: [notification.userId], title: notification.title, body: pushBody(notification.type, notification.message), ...(data ? { data } : {}) });
+        }
       }
       await db.update(notificationOutbox).set({ status: 'sent', lockedUntil: null, sentAt: new Date(), lastError: null, updatedAt: new Date() }).where(eq(notificationOutbox.id, job.id));
       result.sent += 1;

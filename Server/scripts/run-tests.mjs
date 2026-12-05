@@ -17,7 +17,9 @@ const env = {
   CLINK_ALLOW_UNVERIFIED_SANDBOX_ACK: 'false',
 };
 
-const result = spawnSync(process.execPath, [tsxCli, '--test', 'src/**/*.test.ts'], {
+// Integration tests share one local database; run test files serially so
+// outbox claims and maintenance fixtures cannot race across files.
+const result = spawnSync(process.execPath, [tsxCli, '--test', '--test-concurrency=1', 'src/**/*.test.ts'], {
   cwd: root,
   env,
   stdio: 'inherit',

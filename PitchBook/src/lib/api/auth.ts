@@ -35,6 +35,14 @@ export async function updateProfile(data: Partial<UserProfile>): Promise<Pick<Au
   return apiRequest('/auth/me', { method: 'PATCH', data });
 }
 
+export async function getAccountDeletionRequest(): Promise<{ status: string | null; requested_at: string | null }> {
+  return apiRequest('/auth/me/deletion-request');
+}
+
+export async function requestAccountDeletion(): Promise<{ status: string; message: string }> {
+  return apiRequest('/auth/me/deletion-request', { method: 'POST', data: {} });
+}
+
 export async function signOut(): Promise<void> {
   const refreshToken = await getRefreshToken();
   try {

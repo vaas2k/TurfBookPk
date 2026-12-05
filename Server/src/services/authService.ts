@@ -22,6 +22,7 @@ export class AuthService {
     return this.toAuthResult(profile);
   }
 
+
   async getProfile(userId: string): Promise<UserProfile> {
     const profile = await this.repository.findUserById(userId);
     if (!profile) throw new AppError('not_found', 'User profile was not found', 404);

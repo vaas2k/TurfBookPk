@@ -3,6 +3,9 @@ import { AuthenticatedRequest } from '../middleware/auth.js';
 import { AuthService } from '../services/authService.js';
 import { TokenService } from '../services/tokenService.js';
 import { AppError } from '../helpers/errors.js';
+import { db } from '../database/client.js';
+import { accountDeletionRequests } from '../database/schema.js';
+import { eq } from 'drizzle-orm';
 
 function bodyString(value: unknown): string {
   return typeof value === 'string' ? value : '';
@@ -26,6 +29,7 @@ export class AuthController {
     );
     response.json(result);
   };
+
 
   refresh = async (request: Request, response: Response): Promise<void> => {
     const refreshToken = bodyString(request.body?.refreshToken);
@@ -54,5 +58,21 @@ export class AuthController {
     if (!request.auth) throw new AppError('unauthorized', 'Authentication is required', 401);
     const profile = await this.authService.updateProfile(request.auth.userId, request.body || {});
     response.json({ user: { id: profile.id, phone: profile.phone, email: profile.email }, profile });
+  };
+
+  deletionRequest = async (request: AuthenticatedRequest, response: Response): Promise<void> => {
+    if (!request.auth) throw new AppError('unauthorized', 'Authentication is required', 401);
+    const record = (await db.select({ status: accountDeletionRequests.status, requestedAt: accountDeletionRequests.requestedAt })
+      .from(accountDeletionRequests).where(eq(accountDeletionRequests.userId, request.auth.userId)).limit(1))[0];
+    response.json({ status: record?.status ?? null, requested_at: record?.requestedAt ?? null });
+  };
+
+  requestDeletion = async (request: AuthenticatedRequest, response: Response): Promise<void> => {
+    if (!request.auth) throw new AppError('unauthorized', 'Authentication is required', 401);
+    const record = (await db.insert(accountDeletionRequests).values({ userId: request.auth.userId })
+      .onConflictDoNothing({ target: accountDeletionRequests.userId }).returning({ id: accountDeletionRequests.id }))[0];
+    const status = record ? 'pending' : (await db.select({ status: accountDeletionRequests.status }).from(accountDeletionRequests)
+      .where(eq(accountDeletionRequests.userId, request.auth.userId)).limit(1))[0]?.status ?? 'pending';
+    response.status(record ? 202 : 200).json({ status, message: 'Your account deletion request was received. Our team will review any outstanding bookings, refunds, or required financial records before removing your account data.' });
   };
 }

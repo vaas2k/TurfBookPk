@@ -24,6 +24,9 @@ export function createAdminRouter(controller: AdminController, tokenService: Tok
   router.get('/ground-verification-documents/:id/download', controller.groundDocumentDownload);
   router.get('/grounds/:id', controller.groundDetail);
   router.get('/users', controller.listUsers);
+  router.get('/account-deletion-requests', controller.accountDeletionRequests);
+  router.post('/account-deletion-requests', controller.createSupportDeletionRequest);
+  router.post('/account-deletion-requests/:id/complete', controller.completeAccountDeletion);
   router.get('/audit-logs', controller.auditLogs);
   router.get('/transactions', controller.listTransactions);
   router.get('/operations', controller.operations);

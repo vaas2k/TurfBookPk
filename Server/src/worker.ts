@@ -9,9 +9,20 @@ import { escalateStaleClinkGeneration } from './services/paymentEscalation.js';
 import { errorMetadata, logEvent } from './services/operationalLogger.js';
 import { env } from './configs/env.js';
 import { cleanupOperationalRecords } from './services/operationalRetention.js';
+import postgres from 'postgres';
 
 const maintenance = new BookingMaintenanceService();
 const payments = new PaymentController();
+// Advisory locks stay reserved while a job runs. Keep them off the query pool:
+// with DB_POOL_MAX=3, three simultaneous jobs otherwise exhaust that pool and
+// deadlock when any job makes its first database query.
+const lockSql = postgres(env.databaseUrl, {
+  max: 3,
+  prepare: false,
+  connect_timeout: env.dbConnectTimeoutSeconds,
+  idle_timeout: env.dbIdleTimeoutSeconds,
+});
+const runningJobs = new Set<string>();
 let stopping = false;
 let active: Promise<void> | null = null;
 const otherJobs = new Set<Promise<unknown>>();
@@ -29,10 +40,12 @@ function track<T>(job: Promise<T>): Promise<T> {
 }
 
 async function exclusiveJob(name: string, lockId: number, task: () => Promise<unknown>): Promise<void> {
-  let connection: Awaited<ReturnType<typeof sql.reserve>> | undefined;
+  if (runningJobs.has(name)) return;
+  runningJobs.add(name);
+  let connection: Awaited<ReturnType<typeof lockSql.reserve>> | undefined;
   let owned = false;
   try {
-    connection = await sql.reserve();
+    connection = await lockSql.reserve();
     const [result] = await connection`SELECT pg_try_advisory_lock(${lockId}) AS acquired`;
     owned = result?.acquired === true;
     if (!owned) return;
@@ -53,6 +66,7 @@ async function exclusiveJob(name: string, lockId: number, task: () => Promise<un
       if (owned && connection) await connection`SELECT pg_advisory_unlock(${lockId})`;
     } finally {
       connection?.release();
+      runningJobs.delete(name);
     }
   }
 }
@@ -81,6 +95,7 @@ async function main(): Promise<void> {
     for (const timer of timers) clearInterval(timer);
     await Promise.allSettled([...(active ? [active] : []), ...otherJobs]);
     await closeRedis();
+    await lockSql.end();
     await sql.end();
     process.exitCode = 0;
   };

@@ -171,11 +171,12 @@ This is the working backlog from the 2026-09-08 project audit. Complete tasks in
   - [x] Persist Expo device tokens and apply the `push_tokens` migration.
   - [x] Add local single-booking reminders and booking deep-link handling.
   - [x] Add initial Expo delivery for confirmed bookings, vendor booking alerts, and no-shows.
-  - [ ] Test remote push in an Android/iOS development build (not Expo Go).
-  - [ ] Add cancellation, refund/payment-status, and multi-slot-order remote pushes.
-  - [ ] Persist Expo ticket IDs; poll receipts and remove tokens on delayed `DeviceNotRegistered` errors.
-  - [ ] Add a user-facing notification-preferences screen and persist preferences server-side.
-  - [ ] Cancel/reschedule reminders when bookings change; schedule reminders for every confirmed order slot.
+  - [ ] Test remote push in an iOS development build (not Expo Go); Android delivery was previously tested in a development build.
+  - [x] Queue cancellation, refund/payment-status, and multi-slot-order remote pushes from committed in-app notifications through the worker outbox.
+  - [x] Persist Expo ticket IDs; poll receipts and remove tokens on delayed `DeviceNotRegistered` errors.
+  - [x] Remove a device's push token and scheduled local booking reminders on sign-out; handle a cold-start notification tap only once.
+  - [x] Add player/vendor notification-preference screens and persist the four choices server-side; filter optional remote push in the worker while retaining in-app records.
+  - [x] Cancel/reschedule local reminders when visible bookings change and schedule them for confirmed bookings in the loaded order/list.
 - [ ] Add promo codes, discounts, and pricing rules.
 - [ ] Add customer-support and booking-dispute workflows.
 - [x] Complete per-ground verification workflow and mandatory public/booking approval gating, including private authority proof, expiry dates, admin audit/review actions, final approval, and notification deep links.
@@ -226,7 +227,7 @@ This is the working backlog from the 2026-09-08 project audit. Complete tasks in
 
 - [ ] Add Google Sign-In with server-side identity-token verification.
 - [ ] Add Sign in with Apple for iOS with server-side identity-token verification.
-- [ ] Configure and test APNs/EAS credentials and iOS remote-push delivery, permissions, foreground/background behavior, and notification tap routing.
+- [ ] Link the Apple Developer team to EAS, register the test iPhone, create APNs/EAS credentials and an iOS development build, then verify remote delivery, permissions, foreground/background behavior, and notification tap routing. See `docs/IOS_PUSH_DEV_BUILD.md`. EAS reached the Apple ID prompt on November 30; credentials were not entered by the agent.
 ## Multi-pitch rollout
 
 - [x] Model independent and combined pitches with separate price/schedule and atomic physical-pitch occupancy.
@@ -243,3 +244,12 @@ This is the working backlog from the 2026-09-08 project audit. Complete tasks in
 - [x] Alert accepted ground managers when a player reports a match issue and route the alert to the manager booking screen.
 - [x] Keep a manager-removed repeating slot unavailable on that date during future schedule materialization.
 - [ ] Verify camera permission, QR scan, fallback code, assignment, revocation, and multi-ground access on physical Android and iPhone devices after applying migrations 0042 and 0043 and rebuilding the native app.
+## Play Store release preparation (2026-12-04)
+
+- [x] Add in-app account deletion requests, an admin queue for manually verified support requests, eligibility blockers, and guarded fulfilment that revokes sessions and deidentifies eligible accounts while retaining financial history.
+- [x] Remove stale Supabase runtime values from the Expo app manifest.
+- [ ] Build and inspect a signed Android AAB for the Play testing track, using a reachable test API and dedicated EAS credentials.
+- [ ] Have the website teammate add a public account-deletion request path to TurfBookPK customer support; publish the finalized privacy policy and approved retention rules for financial and verification history.
+- [x] Draft the privacy policy from implemented data flows; publication still requires operator/contact details, retention decisions, a public URL, and an in-app link.
+- [ ] Replace low-resolution release icon, prepare Play listing assets, and complete Play Console disclosures.
+- [ ] Verify target SDK and permission inventory from the actual AAB, and test the Play-delivered build.

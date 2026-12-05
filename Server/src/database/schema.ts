@@ -42,10 +42,22 @@ export const users = pgTable('users', {
   avatarUrl: text('avatar_url'),
   isVerified: boolean('is_verified').notNull().default(false),
   isSuspended: boolean('is_suspended').notNull().default(false),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
   isSetupComplete: boolean('is_setup_complete').notNull().default(false),
   noShowStrikes: integer('no_show_strikes').notNull().default(0),
+  notificationPreferences: jsonb('notification_preferences').$type<{ booking_updates: boolean; match_reminders: boolean; vendor_alerts: boolean; promotions: boolean }>().notNull().default({ booking_updates: true, match_reminders: true, vendor_alerts: true, promotions: false }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const accountDeletionRequests = pgTable('account_deletion_requests', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
+  status: text('status').notNull().default('pending'),
+  requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
+  reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+  reviewedBy: uuid('reviewed_by').references(() => users.id),
+  blockedReason: text('blocked_reason'),
 });
 
 export const otpChallenges = pgTable('otp_challenges', {

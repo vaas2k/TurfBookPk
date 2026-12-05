@@ -2,7 +2,7 @@ import { and, count, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle
 import { Response } from 'express';
 import { createHash } from 'node:crypto';
 import { db } from '../database/client.js';
-import { adminAuditLogs, bookingOrders, bookings, financialDisputes, groundVerificationDocuments, groundVerifications, grounds, ledgerEntries, notificationOutbox, notifications, paymentAttempts, refundBankProfiles, refundCases, refreshSessions, reviewReports, reviews, slots, users, vendorPayoutItems, vendorPayouts, vendorVerificationDocuments, vendorVerifications, vendors } from '../database/schema.js';
+import { accountDeletionRequests, adminAuditLogs, bookingOrders, bookings, financialDisputes, groundVerificationDocuments, groundVerifications, grounds, ledgerEntries, notificationOutbox, notifications, paymentAttempts, refundBankProfiles, refundCases, refreshSessions, reviewReports, reviews, slots, users, vendorPayoutItems, vendorPayouts, vendorVerificationDocuments, vendorVerifications, vendors } from '../database/schema.js';
 import { env } from '../configs/env.js';
 import { AppError } from '../helpers/errors.js';
 import { AuthenticatedRequest } from '../middleware/auth.js';
@@ -10,6 +10,8 @@ import { sendExpoPush } from '../services/expoPushService.js';
 import { nextPaginationCursor, parsePaginationCursor } from '../services/paginationCursor.js';
 import { decryptPayoutValue, identifierLastFour } from '../services/sensitiveData.js';
 import { ObjectStorageProvider } from '../services/objectStorageProvider.js';
+import { deletionBlockers, fulfilAccountDeletion } from '../services/accountDeletion.js';
+import { normalizePhone } from '../services/authService.js';
 
 type VerificationStatus = 'pending' | 'approved' | 'rejected';
 
@@ -51,6 +53,31 @@ function privateDocumentUrl(key: string, contentType: string): string {
 }
 
 export class AdminController {
+  createSupportDeletionRequest = async (request: AuthenticatedRequest, response: Response): Promise<void> => {
+    const phone = normalizePhone(request.body?.phone);
+    const note = typeof request.body?.verification_note === 'string' ? request.body.verification_note.trim().slice(0, 300) : '';
+    if (!note || note.length < 10) throw new AppError('verification_required', 'Record how you verified that this phone belongs to the requester', 422);
+    const [person] = await db.select({ id: users.id, deletedAt: users.deletedAt }).from(users).where(eq(users.phone, phone)).limit(1);
+    if (!person || person.deletedAt) throw new AppError('not_found', 'No active TurfBookPK account exists for this phone', 404);
+    const [record] = await db.insert(accountDeletionRequests).values({ userId: person.id }).onConflictDoNothing({ target: accountDeletionRequests.userId }).returning({ id: accountDeletionRequests.id });
+    const existing = record ?? (await db.select({ id: accountDeletionRequests.id, status: accountDeletionRequests.status }).from(accountDeletionRequests).where(eq(accountDeletionRequests.userId, person.id)).limit(1))[0];
+    await audit(request.auth!.userId, 'account_deletion_support_request', 'user', person.id, note, { request_id: existing?.id ?? null });
+    response.status(record ? 201 : 200).json({ request_id: existing?.id ?? null, status: existing && 'status' in existing ? existing.status : 'pending', message: 'Support deletion request recorded. Review blockers before completion.' });
+  };
+  accountDeletionRequests = async (_request: AuthenticatedRequest, response: Response): Promise<void> => {
+    const rows = await db.select({ id: accountDeletionRequests.id, user_id: accountDeletionRequests.userId,
+      status: accountDeletionRequests.status, requested_at: accountDeletionRequests.requestedAt,
+      blocked_reason: accountDeletionRequests.blockedReason,
+      full_name: users.fullName, phone: users.phone, role: users.role })
+      .from(accountDeletionRequests).innerJoin(users, eq(accountDeletionRequests.userId, users.id))
+      .where(inArray(accountDeletionRequests.status, ['pending', 'in_review']))
+      .orderBy(accountDeletionRequests.requestedAt).limit(100);
+    response.json({ requests: await Promise.all(rows.map(async (row) => ({ ...row, blockers: await deletionBlockers(row.user_id) }))) });
+  };
+  completeAccountDeletion = async (request: AuthenticatedRequest, response: Response): Promise<void> => {
+    const id = param(request.params.id, 'Deletion request id');
+    response.json(await fulfilAccountDeletion(id, request.auth!.userId, this.storage));
+  };
   constructor(private readonly storage?: ObjectStorageProvider) {}
 
   attentionCounts = async (_request: AuthenticatedRequest, response: Response): Promise<void> => {

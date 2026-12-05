@@ -56,6 +56,18 @@ test('worker marks a notification sent when the user has no push tokens', async 
   }
 });
 
+test('disabled booking pushes keep the in-app notification without contacting Expo', async () => {
+  const [user] = await db.insert(users).values({ phone: `+92314${String(Date.now()).slice(-7)}`, fullName: 'Push Preference Test', notificationPreferences: { booking_updates: false, match_reminders: true, vendor_alerts: true, promotions: false } }).returning();
+  try {
+    const [notification] = await db.insert(notifications).values({ userId: user!.id, type: 'booking', title: 'Booking confirmed', message: 'Your booking is confirmed' }).returning();
+    let sends = 0;
+    const deliver = async () => { sends += 1; };
+    assert.deepEqual(await processNotificationOutbox(notification!.id, deliver), { sent: 1, retried: 0, dead: 0 });
+    assert.equal(sends, 0);
+    assert.equal((await db.select().from(notifications).where(eq(notifications.id, notification!.id))).length, 1);
+  } finally { await db.delete(users).where(eq(users.id, user!.id)); }
+});
+
 test('worker reclaims an expired lease after a crash', async () => {
   const [user] = await db.insert(users).values({ phone: `+92316${String(Date.now()).slice(-7)}`, fullName: 'Outbox Lease Test' }).returning();
   try {
