@@ -143,7 +143,7 @@ export function referencePaymentProvider(): ReferencePaymentProvider {
 
 export class MockPaymentProvider implements PaymentProvider {
   async confirm(input: PaymentConfirmationInput): Promise<PaymentConfirmation> {
-    if (process.env.NODE_ENV === 'production') {
+    if (env.paymentProvider !== 'mock' || (env.nodeEnv === 'production' && !env.closedTestMode)) {
       throw new AppError('payment_provider_required', 'Mock payment confirmation is disabled in production', 403);
     }
     return {

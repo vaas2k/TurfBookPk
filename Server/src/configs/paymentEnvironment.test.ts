@@ -71,3 +71,25 @@ test('production mock payments require isolated closed-test database and email O
   });
   assert.equal(closedTest.status, 0, closedTest.stderr);
 });
+
+test('mock confirmation works in isolated closed testing and stays blocked in normal production', () => {
+  const script = "import { MockPaymentProvider } from './src/services/paymentProvider.ts'; await new MockPaymentProvider().confirm({ bookingId: 'test-booking', amount: 1500 });";
+  const run = (closedTestMode: boolean) => spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], {
+    cwd: process.cwd(),
+    env: {
+      ...productionEnvironment,
+      PAYMENT_PROVIDER: closedTestMode ? 'mock' : 'clink',
+      CLOSED_TEST_MODE: closedTestMode ? 'true' : 'false',
+      DATABASE_URL: closedTestMode ? 'postgres://test:test@localhost:5432/turfbookpk_closedtest' : productionEnvironment.DATABASE_URL,
+      SMTP_HOST: 'smtp.example.com', SMTP_USER: 'mail-user', SMTP_PASSWORD: 'test-password', SMTP_FROM_EMAIL: 'sender@example.com',
+      AUTH_OTP_FIXED_CODE: '', CLINK_ALLOW_UNVERIFIED_SANDBOX_ACK: 'false',
+    },
+    encoding: 'utf8',
+    timeout: 10_000,
+  });
+  const allowed = run(true);
+  assert.equal(allowed.status, 0, allowed.stderr);
+  const blocked = run(false);
+  assert.equal(blocked.status, 1);
+  assert.match(blocked.stderr, /Mock payment confirmation is disabled in production/);
+});
