@@ -3,6 +3,7 @@ import { AppError } from '../helpers/errors.js';
 import { AuthResult, UserProfile } from '../types/auth.js';
 import { normalizePhone, OtpService } from './otpService.js';
 import { TokenService } from './tokenService.js';
+import { env } from '../configs/env.js';
 
 export class AuthService {
   constructor(
@@ -11,14 +12,21 @@ export class AuthService {
     private readonly tokenService: TokenService,
   ) {}
 
-  async requestOtp(phone: string): Promise<void> {
-    await this.otpService.issue(phone);
+  async requestOtp(phone: string, email?: string): Promise<void> {
+    await this.otpService.issue(phone, email);
   }
 
   async verifyOtp(phone: string, code: string): Promise<AuthResult> {
-    const normalizedPhone = await this.otpService.verify(phone, code);
-    let profile = await this.repository.findUserByPhone(normalizedPhone);
-    if (!profile) profile = await this.repository.createUser(normalizedPhone);
+    const verified = await this.otpService.verify(phone, code);
+    let profile = await this.repository.findUserByPhone(verified.phone);
+    if (env.closedTestMode) {
+      if (!verified.email) throw new AppError('invalid_otp', 'This test code is missing its email address. Request a new code.', 401);
+      if (profile?.email && profile.email !== verified.email) throw new AppError('test_identity_in_use', 'This phone is already paired with another test email.', 409);
+      const emailOwner = await this.repository.findUserByEmail(verified.email);
+      if (emailOwner && emailOwner.phone !== verified.phone) throw new AppError('test_identity_in_use', 'This email is already paired with another test phone.', 409);
+      if (!profile) profile = await this.repository.createUser(verified.phone, verified.email);
+      else if (!profile.email || !profile.is_verified) profile = await this.repository.updateUser(profile.id, { email: verified.email, is_verified: true });
+    } else if (!profile) profile = await this.repository.createUser(verified.phone);
     return this.toAuthResult(profile);
   }
 
@@ -36,6 +44,7 @@ export class AuthService {
       changes.full_name = input.full_name.trim();
     }
     if (input.email !== undefined) {
+      if (env.closedTestMode && input.email !== (await this.repository.findUserById(userId))?.email) throw new AppError('test_identity_locked', 'The verified test email cannot be changed from profile settings.', 409);
       if (input.email && !/^\S+@\S+\.\S+$/.test(input.email)) throw new AppError('invalid_profile', 'Please enter a valid email address', 422);
       changes.email = input.email || null;
     }

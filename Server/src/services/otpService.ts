@@ -3,6 +3,7 @@ import { env } from '../configs/env.js';
 import { AppError } from '../helpers/errors.js';
 import { AuthRepository } from '../database/authRepository.js';
 import { logEvent } from './operationalLogger.js';
+import { normalizeClosedTestEmail, sendClosedTestOtp } from './closedTestEmail.js';
 
 function hash(value: string): string {
   return createHash('sha256').update(value).digest('hex');
@@ -25,8 +26,17 @@ export function normalizePhone(phone: string): string {
 export class OtpService {
   constructor(private readonly repository: AuthRepository) {}
 
-  async issue(phoneInput: string): Promise<void> {
+  async issue(phoneInput: string, emailInput?: string): Promise<void> {
     const phone = normalizePhone(phoneInput);
+    const testerEmail = env.closedTestMode ? normalizeClosedTestEmail(emailInput || '') : null;
+    if (testerEmail) {
+      const [phoneOwner, emailOwner] = await Promise.all([
+        this.repository.findUserByPhone(phone), this.repository.findUserByEmail(testerEmail),
+      ]);
+      if ((phoneOwner?.email && phoneOwner.email !== testerEmail) || (emailOwner && emailOwner.phone !== phone)) {
+        throw new AppError('test_identity_in_use', 'This phone or email is already paired with a different test account. Contact TurfBookPK support.', 409);
+      }
+    }
     const now = Date.now();
     const existing = await this.repository.getOtp(phone);
     const inCurrentWindow = Boolean(existing && now - existing.requestWindowStartedAt < OTP_REQUEST_WINDOW_MS);
@@ -42,6 +52,7 @@ export class OtpService {
 
     await this.repository.saveOtp({
       phone,
+      email: testerEmail,
       codeHash: hash(code),
       expiresAt: now + env.otpTtlMinutes * 60_000,
       attempts: inCurrentWindow ? existing?.attempts || 0 : 0,
@@ -50,12 +61,17 @@ export class OtpService {
       lastSentAt: now,
     });
 
+    if (testerEmail) {
+      try { await sendClosedTestOtp(testerEmail, code); }
+      catch (error) { await this.repository.deleteOtp(phone); throw error; }
+    }
+
     if (env.nodeEnv !== 'production') {
       logEvent('info', 'otp_issued_development');
     }
   }
 
-  async verify(phoneInput: string, code: string): Promise<string> {
+  async verify(phoneInput: string, code: string): Promise<{ phone: string; email: string | null }> {
     const phone = normalizePhone(phoneInput);
     if (!/^\d{6}$/.test(code)) {
       throw new AppError('invalid_otp', 'Please enter a valid 6-digit verification code', 422);
@@ -76,6 +92,6 @@ export class OtpService {
     }
 
     await this.repository.deleteOtp(phone);
-    return phone;
+    return { phone, email: env.closedTestMode ? challenge.email || null : null };
   }
 }

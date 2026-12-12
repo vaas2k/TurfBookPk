@@ -4,6 +4,9 @@ import { AuthRepository } from '../database/authRepository.js';
 import { OtpChallenge, StoredRefreshSession, UserProfile } from '../types/auth.js';
 import { OtpService } from './otpService.js';
 import { TokenService } from './tokenService.js';
+import { AuthService } from './authService.js';
+import { env } from '../configs/env.js';
+import { createHash } from 'node:crypto';
 
 class MemoryAuthRepository implements AuthRepository {
   otp: OtpChallenge | null = null;
@@ -16,9 +19,10 @@ class MemoryAuthRepository implements AuthRepository {
   };
 
   async findUserByPhone(): Promise<UserProfile | null> { return this.user; }
+  async findUserByEmail(email: string): Promise<UserProfile | null> { return this.user.email === email ? this.user : null; }
   async findUserById(): Promise<UserProfile | null> { return this.user; }
-  async createUser(): Promise<UserProfile> { return this.user; }
-  async updateUser(): Promise<UserProfile> { return this.user; }
+  async createUser(_phone: string, email?: string | null): Promise<UserProfile> { this.user.email = email || null; return this.user; }
+  async updateUser(_id: string, changes: Partial<UserProfile>): Promise<UserProfile> { Object.assign(this.user, changes); return this.user; }
   async saveOtp(challenge: OtpChallenge): Promise<void> { this.otp = { ...challenge }; }
   async getOtp(): Promise<OtpChallenge | null> { return this.otp ? { ...this.otp } : null; }
   async deleteOtp(): Promise<void> { this.otp = null; }
@@ -59,6 +63,55 @@ test('OTP resend cooldown is enforced', async () => {
   await assert.rejects(service.issue('923001234567'), (error: any) => error.code === 'otp_request_too_soon' && error.statusCode === 429);
 });
 
+test('closed-test verification locks the phone to the verified email', async () => {
+  const previous = env.closedTestMode;
+  env.closedTestMode = true;
+  const repository = new MemoryAuthRepository();
+  const otp = new OtpService(repository);
+  const auth = new AuthService(repository, otp, new TokenService(repository));
+  const code = '345678';
+  const challenge = (email: string): OtpChallenge => ({
+    phone: '923001234567', email, codeHash: createHash('sha256').update(code).digest('hex'),
+    expiresAt: Date.now() + 60_000, attempts: 0, requestCount: 1,
+    requestWindowStartedAt: Date.now(), lastSentAt: Date.now(),
+  });
+  try {
+    repository.otp = challenge('tester@example.com');
+    const result = await auth.verifyOtp('923001234567', code);
+    assert.equal(result.user.email, 'tester@example.com');
+    await assert.rejects(auth.updateProfile(result.user.id, { email: 'other@example.com' }), (error: any) => error.code === 'test_identity_locked');
+    await assert.rejects(otp.issue('923001234567', 'other@example.com'), (error: any) => error.code === 'test_identity_in_use');
+    repository.otp = challenge('other@example.com');
+    await assert.rejects(auth.verifyOtp('923001234567', code), (error: any) => error.code === 'test_identity_in_use');
+  } finally {
+    env.closedTestMode = previous;
+  }
+});
+
+test('pre-provisioned closed-test administrator becomes verified only after the matching email OTP', async () => {
+  const previous = env.closedTestMode;
+  env.closedTestMode = true;
+  const repository = new MemoryAuthRepository();
+  repository.user.email = 'owner@example.com';
+  repository.user.role = 'admin';
+  repository.user.is_verified = false;
+  const code = '456789';
+  repository.otp = {
+    phone: repository.user.phone!, email: repository.user.email,
+    codeHash: createHash('sha256').update(code).digest('hex'),
+    expiresAt: Date.now() + 60_000, attempts: 0, requestCount: 1,
+    requestWindowStartedAt: Date.now(), lastSentAt: Date.now(),
+  };
+  try {
+    const auth = new AuthService(repository, new OtpService(repository), new TokenService(repository));
+    const result = await auth.verifyOtp(repository.user.phone!, code);
+    assert.equal(result.profile.role, 'admin');
+    assert.equal(result.profile.is_verified, true);
+  } finally {
+    env.closedTestMode = previous;
+  }
+});
+
 test('refresh token rotation has exactly one winner and revokes the old access token', async () => {
   const repository = new MemoryAuthRepository();
   const service = new TokenService(repository);
@@ -67,6 +120,15 @@ test('refresh token rotation has exactly one winner and revokes the old access t
   assert.equal(attempts.filter((result) => result.status === 'fulfilled').length, 1);
   assert.equal(attempts.filter((result) => result.status === 'rejected').length, 1);
   await assert.rejects(service.authenticateAccessToken(original.accessToken), (error: any) => error.code === 'unauthorized');
+});
+
+test('logout identifies the session owner and revokes only that session', async () => {
+  const repository = new MemoryAuthRepository();
+  const service = new TokenService(repository);
+  const session = await service.createSession(repository.user);
+  assert.deepEqual(await service.revoke(session.refreshToken), { userId: repository.user.id, sessionId: service.verifyAccessToken(session.accessToken).sessionId });
+  await assert.rejects(service.authenticateAccessToken(session.accessToken), (error: any) => error.code === 'unauthorized');
+  assert.equal(await service.revoke('unknown-refresh-token'), null);
 });
 
 test('suspension blocks existing access, refresh, and new sessions', async () => {

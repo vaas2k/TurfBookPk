@@ -1,0 +1,6 @@
+{$API_HOST} {
+    encode gzip
+    @private path /api/internal/metrics
+    respond @private 404
+    reverse_proxy api:5000
+}

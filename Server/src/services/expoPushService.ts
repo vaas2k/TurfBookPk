@@ -1,6 +1,6 @@
-import { and, inArray, isNull, lte } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lte } from 'drizzle-orm';
 import { db } from '../database/client.js';
-import { pushReceipts, pushTokens } from '../database/schema.js';
+import { pushReceipts, pushTokens, refreshSessions } from '../database/schema.js';
 import { errorMetadata, logEvent } from './operationalLogger.js';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
@@ -47,7 +47,9 @@ export async function sendExpoPush(_input: { userIds: string[]; title: string; b
 export async function deliverExpoPush(input: { userIds: string[]; title: string; body: string; data?: Record<string, string> }): Promise<void> {
   const userIds = [...new Set(input.userIds.filter(Boolean))];
   if (!userIds.length) return;
-  const tokens = await db.select().from(pushTokens).where(inArray(pushTokens.userId, userIds));
+  const tokens = await db.select({ token: pushTokens.token }).from(pushTokens)
+    .innerJoin(refreshSessions, eq(pushTokens.sessionId, refreshSessions.id))
+    .where(and(inArray(pushTokens.userId, userIds), eq(pushTokens.userId, refreshSessions.userId), isNull(refreshSessions.revokedAt), gt(refreshSessions.expiresAt, new Date())));
   for (const batch of chunks(tokens, MAX_BATCH_SIZE)) {
       const response = await fetch(EXPO_PUSH_URL, {
         method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' },

@@ -73,8 +73,10 @@ export class TokenService {
     return { user, session: replacement.session };
   }
 
-  async revoke(refreshToken: string): Promise<void> {
+  async revoke(refreshToken: string): Promise<{ userId: string; sessionId: string } | null> {
     const session = await this.repository.findRefreshSession(hashToken(refreshToken));
-    if (session) await this.repository.revokeRefreshSession(session.id);
+    if (!session) return null;
+    await this.repository.revokeRefreshSession(session.id);
+    return { userId: session.userId, sessionId: session.id };
   }
 }

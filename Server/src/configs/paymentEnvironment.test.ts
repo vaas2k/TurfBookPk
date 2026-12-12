@@ -51,3 +51,23 @@ test('Clink callback secret must be long enough when configured', () => {
   assert.equal(rejected.status, 1);
   assert.match(rejected.stderr, /CLINK_CALLBACK_SECRET must contain at least 32 characters/);
 });
+
+test('production mock payments require isolated closed-test database and email OTP', () => {
+  const normal = inspectStartup('false', { PAYMENT_PROVIDER: 'mock' });
+  assert.equal(normal.status, 1);
+  assert.match(normal.stderr, /Mock payments are forbidden in production/);
+
+  const sharedDatabase = inspectStartup('false', {
+    PAYMENT_PROVIDER: 'mock', CLOSED_TEST_MODE: 'true',
+    SMTP_HOST: 'smtp.example.com', SMTP_USER: 'mail-user', SMTP_PASSWORD: 'test-password', SMTP_FROM_EMAIL: 'sender@example.com',
+  });
+  assert.equal(sharedDatabase.status, 1);
+  assert.match(sharedDatabase.stderr, /separate database ending in _closedtest/);
+
+  const closedTest = inspectStartup('false', {
+    PAYMENT_PROVIDER: 'mock', CLOSED_TEST_MODE: 'true', DATABASE_URL: 'postgres://test:test@localhost:5432/turfbookpk_closedtest',
+    SMTP_HOST: 'smtp.example.com', SMTP_USER: 'mail-user', SMTP_PASSWORD: 'test-password', SMTP_FROM_EMAIL: 'sender@example.com',
+    AUTH_OTP_FIXED_CODE: '',
+  });
+  assert.equal(closedTest.status, 0, closedTest.stderr);
+});

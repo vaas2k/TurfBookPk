@@ -48,6 +48,7 @@ export interface StoredRefreshSession {
 
 export interface OtpChallenge {
   phone: string;
+  email?: string | null;
   codeHash: string;
   expiresAt: number;
   attempts: number;

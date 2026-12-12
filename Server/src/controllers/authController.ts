@@ -4,8 +4,9 @@ import { AuthService } from '../services/authService.js';
 import { TokenService } from '../services/tokenService.js';
 import { AppError } from '../helpers/errors.js';
 import { db } from '../database/client.js';
-import { accountDeletionRequests } from '../database/schema.js';
-import { eq } from 'drizzle-orm';
+import { accountDeletionRequests, pushTokens } from '../database/schema.js';
+import { and, eq } from 'drizzle-orm';
+import { env } from '../configs/env.js';
 
 function bodyString(value: unknown): string {
   return typeof value === 'string' ? value : '';
@@ -18,8 +19,8 @@ export class AuthController {
   ) {}
 
   requestOtp = async (request: Request, response: Response): Promise<void> => {
-    await this.authService.requestOtp(bodyString(request.body?.phone));
-    response.status(202).json({ message: 'Verification code sent' });
+    await this.authService.requestOtp(bodyString(request.body?.phone), bodyString(request.body?.email));
+    response.status(202).json({ message: env.closedTestMode ? 'Verification code sent to your registered test email' : 'Verification code sent' });
   };
 
   verifyOtp = async (request: Request, response: Response): Promise<void> => {
@@ -44,7 +45,17 @@ export class AuthController {
 
   logout = async (request: Request, response: Response): Promise<void> => {
     const refreshToken = bodyString(request.body?.refreshToken);
-    if (refreshToken) await this.tokenService.revoke(refreshToken);
+    const pushToken = bodyString(request.body?.pushToken).trim();
+    if (pushToken && !/^(Exponent|Expo)PushToken\[[^\]]+\]$/.test(pushToken)) {
+      throw new AppError('invalid_push_token', 'A valid Expo push token is required', 422);
+    }
+    if (refreshToken) {
+      const session = await this.tokenService.revoke(refreshToken);
+      if (session) {
+        await db.delete(pushTokens).where(eq(pushTokens.sessionId, session.sessionId));
+        if (pushToken) await db.delete(pushTokens).where(and(eq(pushTokens.userId, session.userId), eq(pushTokens.token, pushToken)));
+      }
+    }
     response.status(204).send();
   };
 

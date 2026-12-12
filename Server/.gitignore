@@ -1,5 +1,6 @@
 .env
 .env.vm
+.env.google
 node_modules/
 dist/
 backups/

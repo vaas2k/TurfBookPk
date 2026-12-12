@@ -31,7 +31,7 @@ export class NotificationController {
     const token = typeof request.body?.token === 'string' ? request.body.token.trim() : '';
     const platform = typeof request.body?.platform === 'string' ? request.body.platform.trim().slice(0, 20) : 'unknown';
     if (!/^ExponentPushToken\[.+\]$|^ExpoPushToken\[.+\]$/.test(token)) throw new AppError('invalid_push_token', 'A valid Expo push token is required', 422);
-    await db.insert(pushTokens).values({ userId: request.auth.userId, token, platform, updatedAt: new Date() }).onConflictDoUpdate({ target: pushTokens.token, set: { userId: request.auth.userId, platform, updatedAt: new Date() } });
+    await db.insert(pushTokens).values({ userId: request.auth.userId, sessionId: request.auth.sessionId, token, platform, updatedAt: new Date() }).onConflictDoUpdate({ target: pushTokens.token, set: { userId: request.auth.userId, sessionId: request.auth.sessionId, platform, updatedAt: new Date() } });
     response.status(204).send();
   };
   unregisterPushToken = async (request: AuthenticatedRequest, response: Response): Promise<void> => {

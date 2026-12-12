@@ -344,6 +344,20 @@
       "when": 1796400002000,
       "tag": "0048_reject_deleted_player_writes",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796832000000,
+      "tag": "0049_closed_test_otp_email",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797091200000,
+      "tag": "0050_push_token_sessions",
+      "breakpoints": true
     }
   ]
 }

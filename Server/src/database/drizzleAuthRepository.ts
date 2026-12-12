@@ -2,7 +2,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { AuthRepository } from './authRepository.js';
 import { db } from './client.js';
-import { otpChallenges, refreshSessions, users } from './schema.js';
+import { otpChallenges, pushTokens, refreshSessions, users } from './schema.js';
 import { OtpChallenge, StoredRefreshSession, UserProfile } from '../types/auth.js';
 
 export class DrizzleAuthRepository implements AuthRepository {
@@ -11,15 +11,21 @@ export class DrizzleAuthRepository implements AuthRepository {
     return rows[0] ? this.toUserProfile(rows[0]) : null;
   }
 
+  async findUserByEmail(email: string): Promise<UserProfile | null> {
+    const rows = await db.select().from(users).where(eq(users.email, email)).limit(1);
+    return rows[0] ? this.toUserProfile(rows[0]) : null;
+  }
+
   async findUserById(id: string): Promise<UserProfile | null> {
     const rows = await db.select().from(users).where(eq(users.id, id)).limit(1);
     return rows[0] ? this.toUserProfile(rows[0]) : null;
   }
 
-  async createUser(phone: string): Promise<UserProfile> {
+  async createUser(phone: string, email?: string | null): Promise<UserProfile> {
     const rows = await db.insert(users).values({
       id: randomUUID(),
       phone,
+      email: email || null,
       isVerified: true,
     }).returning();
     const user = rows[0];
@@ -53,6 +59,7 @@ export class DrizzleAuthRepository implements AuthRepository {
   async saveOtp(challenge: OtpChallenge): Promise<void> {
     await db.insert(otpChallenges).values({
       phone: challenge.phone,
+      email: challenge.email || null,
       codeHash: challenge.codeHash,
       expiresAt: new Date(challenge.expiresAt),
       attempts: challenge.attempts,
@@ -62,6 +69,7 @@ export class DrizzleAuthRepository implements AuthRepository {
     }).onConflictDoUpdate({
       target: otpChallenges.phone,
       set: {
+        email: challenge.email || null,
         codeHash: challenge.codeHash,
         expiresAt: new Date(challenge.expiresAt),
         attempts: challenge.attempts,
@@ -78,6 +86,7 @@ export class DrizzleAuthRepository implements AuthRepository {
     if (!challenge) return null;
     return {
       phone: challenge.phone,
+      email: challenge.email,
       codeHash: challenge.codeHash,
       expiresAt: challenge.expiresAt.getTime(),
       attempts: challenge.attempts,
@@ -151,6 +160,7 @@ export class DrizzleAuthRepository implements AuthRepository {
         revokedAt: null,
         createdAt: new Date(replacement.createdAt),
       });
+      await tx.update(pushTokens).set({ sessionId: replacement.id, updatedAt: new Date() }).where(eq(pushTokens.sessionId, existingId));
       return true;
     });
   }

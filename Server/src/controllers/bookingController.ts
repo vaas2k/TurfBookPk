@@ -18,6 +18,7 @@ import { isInsideBookingCutoff } from '../services/bookingCutoff.js';
 import { encryptPayoutValue, identifierFingerprint, identifierLastFour, normalizedIdentifier } from '../services/sensitiveData.js';
 import { immediateRecurringSlotIds } from '../services/recurringPaymentPolicy.js';
 import { canOperateGround, managedGroundIds } from '../services/groundManagerAccess.js';
+import { bookingNotificationTime } from '../services/bookingNotificationTime.js';
 
 function param(value: string | string[] | undefined, name: string): string {
   if (typeof value !== 'string' || !value) throw new AppError('invalid_request', `${name} is required`, 422);
@@ -38,7 +39,7 @@ function pagination(request: AuthenticatedRequest): { page: number; limit: numbe
 function bookingNumber(): string { return `BK-${Date.now()}-${randomUUID().slice(0, 8)}`; }
 function orderNumber(): string { return `ORD-${Date.now()}-${randomUUID().slice(0, 8)}`; }
 function assertMockPaymentsEnabled(): void {
-  if (env.paymentProvider !== 'mock' || env.nodeEnv === 'production') throw new AppError('mock_payment_disabled', 'Mock payment endpoints are disabled', 404);
+  if (env.paymentProvider !== 'mock' || (env.nodeEnv === 'production' && !env.closedTestMode)) throw new AppError('mock_payment_disabled', 'Mock payment endpoints are disabled', 404);
 }
 function hasStarted(date: string, time: string): boolean {
   return isInsideBookingCutoff(date, time);
@@ -202,7 +203,7 @@ export class BookingController {
         await tx.update(bookings).set({ status: 'confirmed', paymentStatus: 'paid', paymentReference: confirmation.providerReference, holdExpiresAt: null, updatedAt: now }).where(eq(bookings.id, item.booking.id));
         await tx.insert(ledgerEntries).values({ vendorId: item.booking.vendorId, bookingId: item.booking.id, paymentAttemptId: payment.id, type: 'booking_earning', status: 'pending', amount: item.booking.vendorAmount, description: `Pending earning for booking ${item.booking.bookingNumber}`, idempotencyKey: `earning:${item.booking.id}` });
         await tx.update(vendors).set({ pendingEarnings: expression`${vendors.pendingEarnings} + ${item.booking.vendorAmount}`, updatedAt: now }).where(eq(vendors.id, item.booking.vendorId));
-        await tx.insert(notifications).values({ userId: item.vendor.userId, type: 'booking', title: 'New booking', message: `${item.player?.fullName || 'A player'} booked a slot at ${item.ground.title}.`, data: { bookingId: item.booking.id, orderId: id } });
+        await tx.insert(notifications).values({ userId: item.vendor.userId, type: 'booking', title: 'New booking', message: `${item.player?.fullName || 'A player'} booked ${item.ground.title} for ${bookingNotificationTime(item.booking)}.`, data: { bookingId: item.booking.id, orderId: id } });
       }
       await tx.update(bookingOrders).set({ status: 'confirmed', paymentStatus: 'paid', updatedAt: now }).where(eq(bookingOrders.id, id));
       const futureCount = ordered.filter((item) => item.booking.isRecurringReservation).length;
@@ -213,11 +214,16 @@ export class BookingController {
       const confirmed = await db.select({ booking: bookings, ground: grounds, vendor: vendors, player: users })
         .from(bookings).innerJoin(grounds, eq(bookings.groundId, grounds.id)).innerJoin(vendors, eq(bookings.vendorId, vendors.id))
         .leftJoin(users, eq(bookings.playerId, users.id)).where(eq(bookings.orderId, result.order.id));
-      const first = confirmed[0];
+      const paidBookings = confirmed.filter((item) => item.booking.status === 'confirmed');
+      const first = paidBookings[0];
       if (first) {
-        void sendExpoPush({ userIds: [request.auth.userId], title: 'Bookings confirmed', body: `${confirmed.length} slot${confirmed.length === 1 ? '' : 's'} at ${first.ground.title} confirmed.`, data: { bookingId: first.booking.id } });
-        for (const vendorUserId of [...new Set(confirmed.map((item) => item.vendor.userId))]) {
-          void sendExpoPush({ userIds: [vendorUserId], title: 'New booking', body: `${first.player?.fullName || 'A player'} booked ${confirmed.length} slot${confirmed.length === 1 ? '' : 's'} at ${first.ground.title}.`, data: { bookingId: first.booking.id } });
+        void sendExpoPush({ userIds: [request.auth.userId], title: 'Bookings confirmed', body: `${paidBookings.length} slot${paidBookings.length === 1 ? '' : 's'} at ${first.ground.title} confirmed.`, data: { bookingId: first.booking.id } });
+        for (const vendorUserId of [...new Set(paidBookings.map((item) => item.vendor.userId))]) {
+          const vendorBookings = paidBookings.filter((item) => item.vendor.userId === vendorUserId)
+            .sort((left, right) => `${left.booking.date}${left.booking.startTime}`.localeCompare(`${right.booking.date}${right.booking.startTime}`));
+          const vendorFirst = vendorBookings[0]!;
+          const extra = vendorBookings.length > 1 ? ` and ${vendorBookings.length - 1} more slot${vendorBookings.length === 2 ? '' : 's'}` : '';
+          void sendExpoPush({ userIds: [vendorUserId], title: 'New booking', body: `${vendorFirst.player?.fullName || 'A player'} booked ${vendorFirst.ground.title} for ${bookingNotificationTime(vendorFirst.booking)}${extra}.`, data: { bookingId: vendorFirst.booking.id } });
         }
       }
     }
@@ -375,10 +381,10 @@ export class BookingController {
       await tx.update(vendors).set({ pendingEarnings: expression`${vendors.pendingEarnings} + ${current.booking.vendorAmount}`, updatedAt: now }).where(eq(vendors.id, current.booking.vendorId));
       await tx.insert(notifications).values([
         { userId: request.auth!.userId, type: 'booking', title: 'Booking confirmed', message: `Your slot at ${current.ground.title} is confirmed.`, data: { bookingId: id } },
-        { userId: current.vendor.userId, type: 'booking', title: 'New booking', message: `${current.player?.fullName || 'A player'} booked a slot at ${current.ground.title}.`, data: { bookingId: id } },
+        { userId: current.vendor.userId, type: 'booking', title: 'New booking', message: `${current.player?.fullName || 'A player'} booked ${current.ground.title} for ${bookingNotificationTime(current.booking)}.`, data: { bookingId: id } },
       ]);
       void sendExpoPush({ userIds: [request.auth!.userId], title: 'Booking confirmed', body: `Your slot at ${current.ground.title} is confirmed.`, data: { bookingId: id } });
-      void sendExpoPush({ userIds: [current.vendor.userId], title: 'New booking', body: `A slot was booked at ${current.ground.title}.`, data: { bookingId: id } });
+      void sendExpoPush({ userIds: [current.vendor.userId], title: 'New booking', body: `${current.player?.fullName || 'A player'} booked ${current.ground.title} for ${bookingNotificationTime(current.booking)}.`, data: { bookingId: id } });
       return { idempotent: false, bookingId: id };
     });
     const result = await fetchBooking(outcome.bookingId);
@@ -414,13 +420,13 @@ export class BookingController {
       await tx.update(bookings).set({ status: 'confirmed', paymentStatus: 'paid', paymentReference: confirmation.providerReference, holdExpiresAt: null, updatedAt: now }).where(eq(bookings.id, id));
       await tx.insert(ledgerEntries).values({ vendorId: item.booking.vendorId, bookingId: id, paymentAttemptId: payment.id, type: 'booking_earning', status: 'pending', amount: item.booking.vendorAmount, description: `Pending earning for recurring booking ${item.booking.bookingNumber}`, idempotencyKey: `earning:${id}` }).onConflictDoNothing();
       await tx.update(vendors).set({ pendingEarnings: expression`${vendors.pendingEarnings} + ${item.booking.vendorAmount}`, updatedAt: now }).where(eq(vendors.id, item.booking.vendorId));
-      await tx.insert(notifications).values([{ userId: item.vendor.userId, type: 'booking', title: 'Recurring slot paid', message: `${item.player?.fullName || 'A player'} paid for a reserved slot at ${item.ground.title}.`, data: { bookingId: id } }, { userId: request.auth!.userId, type: 'booking', title: 'Reserved slot confirmed', message: `Your reserved slot at ${item.ground.title} is confirmed.`, data: { bookingId: id } }]);
+      await tx.insert(notifications).values([{ userId: item.vendor.userId, type: 'booking', title: 'Recurring slot paid', message: `${item.player?.fullName || 'A player'} paid for ${item.ground.title}, ${bookingNotificationTime(item.booking)}.`, data: { bookingId: id } }, { userId: request.auth!.userId, type: 'booking', title: 'Reserved slot confirmed', message: `Your reserved slot at ${item.ground.title} is confirmed.`, data: { bookingId: id } }]);
     });
     const booking = await fetchBooking(id);
     if (booking) {
       void sendExpoPush({ userIds: [request.auth.userId], title: 'Reserved slot confirmed', body: `Your reserved slot at ${booking.ground.title} is confirmed.`, data: { bookingId: id } });
       const vendor = (await db.select({ userId: vendors.userId }).from(vendors).where(eq(vendors.id, booking.booking.vendorId)).limit(1))[0];
-      if (vendor) void sendExpoPush({ userIds: [vendor.userId], title: 'Recurring slot paid', body: `A player paid for a reserved slot at ${booking.ground.title}.`, data: { bookingId: id } });
+      if (vendor) void sendExpoPush({ userIds: [vendor.userId], title: 'Recurring slot paid', body: `A player paid for ${booking.ground.title}, ${bookingNotificationTime(booking.booking)}.`, data: { bookingId: id } });
     }
     response.json({ booking: booking ? mapBooking(booking) : null });
   };

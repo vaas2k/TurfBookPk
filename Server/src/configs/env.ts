@@ -89,6 +89,13 @@ export const env = {
   refreshTokenDays: Number(process.env.REFRESH_TOKEN_DAYS) || 30,
   otpTtlMinutes: Number(process.env.OTP_TTL_MINUTES) || 5,
   otpFixedCode: process.env.AUTH_OTP_FIXED_CODE,
+  closedTestMode: booleanValue('CLOSED_TEST_MODE'),
+  smtpHost: process.env.SMTP_HOST || '',
+  smtpPort: integerInRange('SMTP_PORT', 587, 1, 65535),
+  smtpSecure: booleanValue('SMTP_SECURE'),
+  smtpUser: process.env.SMTP_USER || '',
+  smtpPassword: process.env.SMTP_PASSWORD || '',
+  smtpFromEmail: process.env.SMTP_FROM_EMAIL || '',
   platformCommissionBps: integerInRange('PLATFORM_COMMISSION_BPS', 0, 0, 10_000),
   maxSlotDurationMinutes: integerInRange('MAX_SLOT_DURATION_MINUTES', 240, 30, 1_440),
   maxAdvanceBookingDays: integerInRange('MAX_ADVANCE_BOOKING_DAYS', 90, 1, 365),
@@ -132,7 +139,13 @@ if (env.loadTestRateLimitBypass && (isProduction || !/_loadtest(?:\?|$)/.test(en
 
 if (!['mock', 'clink'].includes(env.paymentProvider)) throw new Error('PAYMENT_PROVIDER must be mock or clink');
 if (!['sandbox', 'live'].includes(env.paymentEnvironment)) throw new Error('PAYMENT_ENVIRONMENT must be sandbox or live');
-if (isProduction && env.paymentProvider === 'mock') throw new Error('Mock payments are forbidden in production');
+if (env.closedTestMode) {
+  if (env.paymentProvider !== 'mock') throw new Error('Closed testing requires mock payments');
+  if (!/_closedtest$/i.test(new URL(env.databaseUrl).pathname.replace(/^\//, ''))) throw new Error('Closed testing requires a separate database ending in _closedtest');
+  if (env.otpFixedCode) throw new Error('A shared fixed OTP is forbidden in closed testing');
+  if (!env.smtpHost || !env.smtpUser || !env.smtpPassword || !/^\S+@\S+\.\S+$/.test(env.smtpFromEmail)) throw new Error('Closed testing requires SMTP_HOST, SMTP_USER, SMTP_PASSWORD, and SMTP_FROM_EMAIL');
+}
+if (isProduction && env.paymentProvider === 'mock' && !env.closedTestMode) throw new Error('Mock payments are forbidden in production');
 if (isProduction && env.clinkAllowUnverifiedSandboxAck) throw new Error('Unsigned Clink acknowledgments are forbidden in production');
 if (env.clinkCallbackSecret && env.clinkCallbackSecret.length < 32) throw new Error('CLINK_CALLBACK_SECRET must contain at least 32 characters');
 if (env.paymentProvider === 'clink') {

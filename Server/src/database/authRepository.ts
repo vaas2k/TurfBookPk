@@ -2,8 +2,9 @@ import { OtpChallenge, StoredRefreshSession, UserProfile } from '../types/auth.j
 
 export interface AuthRepository {
   findUserByPhone(phone: string): Promise<UserProfile | null>;
+  findUserByEmail(email: string): Promise<UserProfile | null>;
   findUserById(id: string): Promise<UserProfile | null>;
-  createUser(phone: string): Promise<UserProfile>;
+  createUser(phone: string, email?: string | null): Promise<UserProfile>;
   updateUser(id: string, changes: Partial<UserProfile>): Promise<UserProfile>;
   saveOtp(challenge: OtpChallenge): Promise<void>;
   getOtp(phone: string): Promise<OtpChallenge | null>;

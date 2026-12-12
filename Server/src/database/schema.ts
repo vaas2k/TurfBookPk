@@ -62,6 +62,7 @@ export const accountDeletionRequests = pgTable('account_deletion_requests', {
 
 export const otpChallenges = pgTable('otp_challenges', {
   phone: text('phone').primaryKey(),
+  email: text('email'),
   codeHash: text('code_hash').notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   attempts: integer('attempts').notNull().default(0),
@@ -551,6 +552,7 @@ export const notificationOutbox = pgTable('notification_outbox', {
 export const pushTokens = pgTable('push_tokens', {
   id: uuid('id').defaultRandom().primaryKey(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  sessionId: uuid('session_id').references(() => refreshSessions.id, { onDelete: 'cascade' }),
   token: text('token').notNull().unique(),
   platform: text('platform').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

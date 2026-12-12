@@ -34,12 +34,15 @@ test('production error metadata omits stacks unless explicitly enabled', () => {
 
 test('operational logs redact configured gateway credentials embedded in messages', () => {
   const original = process.env.CLINK_PASSWORD;
+  const originalSmtp = process.env.SMTP_PASSWORD;
   process.env.CLINK_PASSWORD = 'localTestOnlySecret123';
+  process.env.SMTP_PASSWORD = 'testMailPasswordNeverLog987';
   try {
-    const output = String(redactOperationalData('provider said password=localTestOnlySecret123 token=privateABC'));
-    assert.doesNotMatch(output, /localTestOnlySecret123|privateABC/);
+    const output = String(redactOperationalData('provider said password=localTestOnlySecret123 token=privateABC mail=testMailPasswordNeverLog987'));
+    assert.doesNotMatch(output, /localTestOnlySecret123|privateABC|testMailPasswordNeverLog987/);
   } finally {
     if (original === undefined) delete process.env.CLINK_PASSWORD; else process.env.CLINK_PASSWORD = original;
+    if (originalSmtp === undefined) delete process.env.SMTP_PASSWORD; else process.env.SMTP_PASSWORD = originalSmtp;
   }
 });
 
