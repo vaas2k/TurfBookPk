@@ -25,7 +25,14 @@ The first start applies migrations before starting the API and worker. The proxy
 
 ## Operations still required before inviting testers
 
-- Schedule database backups, copy them off the VM, and verify a restore into a disposable database.
+- Create and restore-check a backup from `Server/`:
+
+  ```bash
+  bash deploy/backup-google-closedtest.sh
+  bash deploy/restore-check-google-closedtest.sh backups/turfbookpk-closedtest-YYYYMMDDTHHMMSSZ.dump
+  ```
+
+  Replace the example filename with the one printed by the backup command. The restore check removes its disposable database after the check. These archives contain private account and verification data: keep them restricted, copy them to encrypted storage outside the VM, schedule daily backups, and periodically repeat the restore check. Do not commit archives or copy them into a public bucket.
 - Monitor API readiness, worker heartbeat, disk usage, and SMTP delivery.
 - Restrict SSH to IAP or a trusted source range; do not leave a broad public SSH rule in place.
 - Publish the reviewed privacy and account-deletion pages at stable HTTPS URLs.
