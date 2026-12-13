@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AuthRepository } from '../database/authRepository.js';
 import { OtpChallenge, StoredRefreshSession, UserProfile } from '../types/auth.js';
-import { OtpService } from './otpService.js';
+import { closedTestReviewerCode, OtpService } from './otpService.js';
 import { TokenService } from './tokenService.js';
 import { AuthService } from './authService.js';
 import { env } from '../configs/env.js';
@@ -61,6 +61,14 @@ test('OTP resend cooldown is enforced', async () => {
   const service = new OtpService(repository);
   await service.issue('923001234567');
   await assert.rejects(service.issue('923001234567'), (error: any) => error.code === 'otp_request_too_soon' && error.statusCode === 429);
+});
+
+test('reviewer code is reusable only for its exact closed-test phone and email pair', () => {
+  const reviewer = { phone: '923001234567', email: 'reviewer@example.com', code: '482731' };
+  assert.equal(closedTestReviewerCode(reviewer.phone, reviewer.email, reviewer), '482731');
+  assert.equal(closedTestReviewerCode('923009876543', 'other@example.com', reviewer), null);
+  assert.throws(() => closedTestReviewerCode(reviewer.phone, 'other@example.com', reviewer), (error: any) => error.code === 'test_identity_in_use');
+  assert.throws(() => closedTestReviewerCode('923009876543', reviewer.email, reviewer), (error: any) => error.code === 'test_identity_in_use');
 });
 
 test('closed-test verification locks the phone to the verified email', async () => {

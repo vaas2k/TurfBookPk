@@ -93,3 +93,21 @@ test('mock confirmation works in isolated closed testing and stays blocked in no
   assert.equal(blocked.status, 1);
   assert.match(blocked.stderr, /Mock payment confirmation is disabled in production/);
 });
+
+test('reusable reviewer code is limited to a complete isolated closed-test configuration', () => {
+  const reviewer = { CLOSED_TEST_REVIEWER_PHONE: '923001234567', CLOSED_TEST_REVIEWER_EMAIL: 'reviewer@example.com', CLOSED_TEST_REVIEWER_CODE: '482731' };
+  const normal = inspectStartup('false', reviewer);
+  assert.equal(normal.status, 1);
+  assert.match(normal.stderr, /only in isolated closed testing/);
+
+  const isolated = {
+    PAYMENT_PROVIDER: 'mock', CLOSED_TEST_MODE: 'true', DATABASE_URL: 'postgres://test:test@localhost:5432/turfbookpk_closedtest',
+    SMTP_HOST: 'smtp.example.com', SMTP_USER: 'mail-user', SMTP_PASSWORD: 'test-password', SMTP_FROM_EMAIL: 'sender@example.com',
+    AUTH_OTP_FIXED_CODE: '',
+  };
+  const partial = inspectStartup('false', { ...isolated, CLOSED_TEST_REVIEWER_PHONE: reviewer.CLOSED_TEST_REVIEWER_PHONE });
+  assert.equal(partial.status, 1);
+  assert.match(partial.stderr, /must all be configured together/);
+  const allowed = inspectStartup('false', { ...isolated, ...reviewer });
+  assert.equal(allowed.status, 0, allowed.stderr);
+});

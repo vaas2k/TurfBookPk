@@ -90,6 +90,9 @@ export const env = {
   otpTtlMinutes: Number(process.env.OTP_TTL_MINUTES) || 5,
   otpFixedCode: process.env.AUTH_OTP_FIXED_CODE,
   closedTestMode: booleanValue('CLOSED_TEST_MODE'),
+  closedTestReviewerPhone: process.env.CLOSED_TEST_REVIEWER_PHONE || '',
+  closedTestReviewerEmail: (process.env.CLOSED_TEST_REVIEWER_EMAIL || '').trim().toLowerCase(),
+  closedTestReviewerCode: process.env.CLOSED_TEST_REVIEWER_CODE || '',
   smtpHost: process.env.SMTP_HOST || '',
   smtpPort: integerInRange('SMTP_PORT', 587, 1, 65535),
   smtpSecure: booleanValue('SMTP_SECURE'),
@@ -144,6 +147,14 @@ if (env.closedTestMode) {
   if (!/_closedtest$/i.test(new URL(env.databaseUrl).pathname.replace(/^\//, ''))) throw new Error('Closed testing requires a separate database ending in _closedtest');
   if (env.otpFixedCode) throw new Error('A shared fixed OTP is forbidden in closed testing');
   if (!env.smtpHost || !env.smtpUser || !env.smtpPassword || !/^\S+@\S+\.\S+$/.test(env.smtpFromEmail)) throw new Error('Closed testing requires SMTP_HOST, SMTP_USER, SMTP_PASSWORD, and SMTP_FROM_EMAIL');
+}
+const reviewerFields = [env.closedTestReviewerPhone, env.closedTestReviewerEmail, env.closedTestReviewerCode];
+if (reviewerFields.some(Boolean)) {
+  if (!env.closedTestMode) throw new Error('Reviewer code is allowed only in isolated closed testing');
+  if (!reviewerFields.every(Boolean)) throw new Error('Reviewer phone, email, and code must all be configured together');
+  if (!/^923\d{9}$/.test(env.closedTestReviewerPhone)) throw new Error('CLOSED_TEST_REVIEWER_PHONE must use 923XXXXXXXXX format');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(env.closedTestReviewerEmail)) throw new Error('CLOSED_TEST_REVIEWER_EMAIL must be valid');
+  if (!/^\d{6}$/.test(env.closedTestReviewerCode) || /^(\d)\1{5}$/.test(env.closedTestReviewerCode)) throw new Error('CLOSED_TEST_REVIEWER_CODE must be a non-repeating six-digit code');
 }
 if (isProduction && env.paymentProvider === 'mock' && !env.closedTestMode) throw new Error('Mock payments are forbidden in production');
 if (isProduction && env.clinkAllowUnverifiedSandboxAck) throw new Error('Unsigned Clink acknowledgments are forbidden in production');
