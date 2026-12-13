@@ -4,6 +4,8 @@ import type { NotificationPreferences } from '@/lib/notifications';
 
 const REGISTERED_PUSH_TOKEN_KEY = 'turfbookpk.registered-push-token';
 const PREFERENCES_KEY = 'pitchbook.notification-preferences';
+let registrationInFlight: Promise<void> | null = null;
+let signingOut = false;
 
 type ServerNotificationPreferences = { booking_updates: boolean; match_reminders: boolean; vendor_alerts: boolean; promotions: boolean };
 function toMobilePreferences(value: ServerNotificationPreferences): NotificationPreferences {
@@ -57,13 +59,26 @@ export async function markAllNotificationsRead(): Promise<void> {
 }
 
 export async function registerPushToken(token: string, platform: string): Promise<void> {
-  await apiRequest('/notifications/push-token', { method: 'POST', data: { token, platform } });
-  await AsyncStorage.setItem(REGISTERED_PUSH_TOKEN_KEY, token);
+  if (signingOut) return;
+  const registration = (async () => {
+    await apiRequest('/notifications/push-token', { method: 'POST', data: { token, platform } });
+    await AsyncStorage.setItem(REGISTERED_PUSH_TOKEN_KEY, token);
+  })();
+  registrationInFlight = registration;
+  try { await registration; }
+  finally { if (registrationInFlight === registration) registrationInFlight = null; }
 }
 
-export async function unregisterPushToken(): Promise<void> {
-  const token = await AsyncStorage.getItem(REGISTERED_PUSH_TOKEN_KEY);
-  if (!token) return;
-  await apiRequest('/notifications/push-token', { method: 'DELETE', data: { token } });
+export function resumePushRegistration(): void {
+  signingOut = false;
+}
+
+export async function preparePushTokenForSignOut(): Promise<string | null> {
+  signingOut = true;
+  await registrationInFlight?.catch(() => undefined);
+  return AsyncStorage.getItem(REGISTERED_PUSH_TOKEN_KEY);
+}
+
+export async function clearRegisteredPushToken(): Promise<void> {
   await AsyncStorage.removeItem(REGISTERED_PUSH_TOKEN_KEY);
 }

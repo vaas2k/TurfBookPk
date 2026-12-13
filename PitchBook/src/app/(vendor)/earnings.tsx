@@ -199,6 +199,7 @@ export default function VendorEarnings() {
           />
         }
       >
+        {process.env.EXPO_PUBLIC_CLOSED_TEST_MODE === 'true' && <View className="mb-4 rounded-xl border border-[#7C632E] bg-[#3B3017] p-3"><Text className="text-[#F8D889] text-sm">Test figures only. No real payment or vendor payout has occurred.</Text></View>}
         <View className="bg-[#1B1F19] border border-[#30372B] rounded-[20px] p-5">
           <Text className="text-[#AFAFA9] text-sm font-bold">BOOKING EARNINGS</Text>
           <Text style={{ fontFamily: 'SpaceGrotesk_700Bold' }} className="text-[#F5F5F0] text-[36px] mt-2">

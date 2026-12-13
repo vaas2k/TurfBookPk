@@ -12,7 +12,7 @@ import { appDialog } from '@/components/ui/app-dialog';
 import { goBackOrReplace } from '@/lib/navigation';
 
 export default function OTPVerificationScreen() {
-  const { phone } = useLocalSearchParams<{ phone: string }>();
+  const { phone, email } = useLocalSearchParams<{ phone: string; email?: string }>();
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [timer, setTimer] = useState(60);
   const [isLoading, setIsLoading] = useState(false);
@@ -98,7 +98,7 @@ export default function OTPVerificationScreen() {
     if (!canResend || !phone) return;
 
     setIsLoading(true);
-    const { error: resendError } = await sendOTP(phone);
+    const { error: resendError } = await sendOTP(phone, email);
     setIsLoading(false);
 
     if (resendError) {
@@ -107,7 +107,7 @@ export default function OTPVerificationScreen() {
     } else {
       setTimer(60);
       setCanResend(false);
-      appDialog.alert('Code Sent', 'A new verification code has been sent to your phone');
+      appDialog.alert('Code Sent', process.env.EXPO_PUBLIC_CLOSED_TEST_MODE === 'true' ? 'A new code has been emailed to your registered test address.' : 'A new verification code has been sent to your phone');
       setOtp(['', '', '', '', '', '']);
       inputs.current[0]?.focus();
     }
@@ -136,7 +136,7 @@ export default function OTPVerificationScreen() {
           </View>
           <Text style={{ fontFamily: 'BigShouldersDisplay_800ExtraBold', fontSize: 27, letterSpacing: .2 }} className="text-[#F5F5F0] uppercase">Enter code</Text>
           <Text style={{ fontFamily: 'SpaceGrotesk_400Regular' }} className="text-[#A1A39D] text-center mt-2 text-base">
-            We sent a 6-digit code to +92{phone}
+            {process.env.EXPO_PUBLIC_CLOSED_TEST_MODE === 'true' ? `We emailed a 6-digit code to ${email || 'your email address'}` : `We sent a 6-digit code to +92${phone}`}
           </Text>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Edit phone number" onPress={() => goBackOrReplace('/(auth)/phone-input')} activeOpacity={0.7} className="mt-2 px-3 py-2">
             <Text style={{ fontFamily: 'SpaceGrotesk_700Bold' }} className="text-[#3EAF4C]">Edit number</Text>

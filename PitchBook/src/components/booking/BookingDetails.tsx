@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   ScrollView,
   StatusBar,
   Text,
@@ -358,7 +359,7 @@ export function BookingDetails({
         >
           <View className="border rounded-[26px] p-4 flex-row items-center" style={{ backgroundColor: theme.surfaceRaised, borderColor: theme.border }}>
             <View className="w-[96px] h-[96px] rounded-[18px] items-center justify-center overflow-hidden" style={{ backgroundColor: theme.businessSurface }}>
-              <Ionicons name="football" size={43} color="#B6E1B9" />
+              <Image source={require('../../../assets/images/turfbook-logo.png')} style={{ width: 72, height: 72 }} resizeMode="contain" accessibilityLabel="TurfBookPK logo" />
             </View>
             <View className="flex-1 ml-4">
               <Text

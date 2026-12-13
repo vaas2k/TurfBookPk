@@ -36,8 +36,13 @@ export default function VendorProfile() {
           text: 'Logout', 
           style: 'destructive',
           onPress: async () => {
-            await signOut();
-            router.replace('/(auth)/phone-input');
+            try {
+              await signOut();
+              router.replace('/(auth)/phone-input');
+            } catch (error) {
+              const detail = error && typeof error === 'object' && 'message' in error ? String(error.message) : 'Please try again.';
+              setTimeout(() => appDialog.alert('Could not log out', `${detail}\nYou are still signed in on this device.`), 0);
+            }
           }
         }
       ]
@@ -76,6 +81,7 @@ export default function VendorProfile() {
       <Section title="ACCOUNT"><SettingRow icon="scan-outline" label="Scan player check-in" subtitle="Confirm a player's arrival" onPress={() => router.push('/(player)/manager-scan')} /><SettingRow icon="people-outline" label="Ground managers" subtitle="Assign and remove manager access" onPress={() => router.push('/(vendor)/managers')} /><SettingRow icon="card-outline" label="Payout account" subtitle="Bank and payout information" onPress={() => unavailable('Payout account')} /><SettingRow icon="call-outline" label="Change phone number" subtitle="Update your verified contact number" onPress={() => unavailable('Change phone number')} last /></Section>
       <Section title="PREFERENCES"><SettingRow icon="notifications-outline" label="Notification settings" subtitle="Choose the alerts you receive" onPress={() => router.push('/(vendor)/notification-settings')} /><SettingRow icon="language-outline" label="Language" subtitle="English" onPress={() => unavailable('Language')} last /></Section>
       <Section title="SUPPORT"><SettingRow icon="help-circle-outline" label="Help centre" subtitle="Answers and operational guidance" onPress={() => router.push('/(vendor)/vendor-guide')} /><SettingRow icon="mail-outline" label="Contact support" subtitle="Email the TurfBookPK team" onPress={() => Linking.openURL('mailto:support@turfbookpk.com?subject=TurfBookPK%20vendor%20support').catch(() => appDialog.alert('Contact support', 'Email support@turfbookpk.com for help.'))} last /></Section>
+      {process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL && <Section title="LEGAL"><SettingRow icon="shield-checkmark-outline" label="Privacy policy" subtitle="How your information is used" onPress={() => Linking.openURL(process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL!).catch(() => appDialog.alert('Unable to open', 'Please try again later.'))} last /></Section>}
       <View className="mt-6 overflow-hidden rounded-xl border border-[#30372B] bg-[#1B1F19]"><SettingRow icon="football-outline" label="Switch to player mode" subtitle="Book another vendor's ground" onPress={handleSwitchToPlayer} /><SettingRow icon="log-out-outline" label="Log out" onPress={handleLogout} /><SettingRow icon="trash-outline" label={deletionStatus ? 'Deletion requested' : 'Request account deletion'} subtitle={deletionStatus ? 'We are reviewing your request' : undefined} destructive onPress={() => appDialog.alert('Request account deletion', 'Your request will be reviewed. Active grounds, bookings, payouts, and legally required financial records must be handled before removal.', [
         { text: 'Keep account', style: 'cancel' },
         { text: 'Request deletion', style: 'destructive', onPress: async () => {

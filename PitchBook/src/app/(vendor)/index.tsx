@@ -1,6 +1,5 @@
 import { useCallback, useState } from "react";
 import {
-  Alert,
   RefreshControl,
   ScrollView,
   StatusBar,
@@ -48,17 +47,6 @@ function OwnerHomeView({
   onRefresh: () => void;
 }) {
   const next = schedule[0];
-  const switchToPlayer = useAuthStore((state) => state.switchToPlayer);
-  const [switchingMode, setSwitchingMode] = useState(false);
-  const openPlayerBooking = async () => {
-    if (switchingMode) return;
-    setSwitchingMode(true);
-    const { error } = await switchToPlayer();
-    setSwitchingMode(false);
-    if (error) Alert.alert('Unable to open player mode', error.message);
-    else router.replace('/(player)');
-  };
-
   // Format currency to match image style
   const formatCurrency = (value: number) => {
     return `PKR ${value.toLocaleString()}`;
@@ -99,13 +87,13 @@ function OwnerHomeView({
         {/* Header */}
         <View className="pt-4 flex-row justify-between items-start">
           <View className="flex-1 mr-3">
-            <Text
-              style={{ fontFamily: "SpaceGrotesk_700Bold" }}
-              className="text-[#52C45D] text-[11px] tracking-widest"
-            >
-              TURF<Text className="text-[#F3F3EE]">BOOKPK</Text>{" "}
-              <Text className="text-[#92978F]">OWNER</Text>
-            </Text>
+            <View className="flex-row items-center">
+              <Image source={require('../../../assets/images/turfbook-logo.png')} style={{ width: 31, height: 31, marginRight: 7 }} resizeMode="contain" accessibilityLabel="TurfBookPK logo" />
+              <Text style={{ fontFamily: "SpaceGrotesk_700Bold" }} className="text-[#52C45D] text-[12px] tracking-widest">
+                TURF<Text className="text-[#F3F3EE]">BOOKPK</Text>
+              </Text>
+              <Text className="text-[#92978F] text-[10px] tracking-widest ml-2">OWNER</Text>
+            </View>
             <Text
               style={{ fontFamily: "SpaceGrotesk_700Bold" }}
               className="text-[#F5F5F0] text-[26px] mt-1"
@@ -115,7 +103,7 @@ function OwnerHomeView({
             </Text>
             <Text className="text-[#92978F] text-xs mt-2">Bookings</Text>
           </View>
-          <View className="flex-row gap-2"><TouchableOpacity accessibilityRole="button" accessibilityLabel="Book another ground as a player" disabled={switchingMode} onPress={() => void openPlayerBooking()} className="h-11 px-3 flex-row flex-shrink-0 rounded-full bg-[#17301B] border border-[#315536] items-center justify-center"><Ionicons name="football-outline" size={18} color="#75D67E" /><Text className="text-[#75D67E] text-xs font-bold ml-1.5">Book</Text></TouchableOpacity><TouchableOpacity
+          <View className="flex-row gap-2"><TouchableOpacity
             onPress={() => router.push("/(vendor)/notifications")}
             className="h-11 w-11 flex-shrink-0 rounded-full bg-[#1B1F19] border border-[#30372B] items-center justify-center"
           >

@@ -38,6 +38,7 @@ export default function PaymentMethodScreen() {
     selectedSlots?: string;
     groundTitle: string;
     groundAddress: string;
+    pitchName?: string;
     date: string;
     startTime: string;
     endTime: string;
@@ -143,7 +144,7 @@ export default function PaymentMethodScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-[#10120F]">
+    <SafeAreaView edges={['top', 'bottom', 'left', 'right']} className="flex-1 bg-[#10120F]">
       <StatusBar barStyle="light-content" />
       {/* Header */}
       <View className="flex-row items-center px-5 py-4">
@@ -164,12 +165,12 @@ export default function PaymentMethodScreen() {
       >
         <ScrollView
           className="flex-1"
-          contentContainerStyle={{ padding: 20, paddingBottom: 130 }}
+          contentContainerStyle={{ padding: 20, paddingBottom: 28 }}
           keyboardShouldPersistTaps="handled"
         >
           {/* Ground & Slot Summary Card */}
           <View className="bg-[#181C16] rounded-[26px] p-5 border border-[#244A29] mb-8">
-            <View className="flex-row items-start justify-between"><Text style={{ fontFamily: 'SpaceGrotesk_700Bold' }} className="text-[20px] text-[#F8F7F0] flex-1">{params.groundTitle || 'Ground'}</Text><View className="bg-[#19331D] px-3 py-2 rounded-xl"><Text className="text-[#3DB54A] font-bold">Pitch 1</Text></View></View>
+            <View className="flex-row items-start justify-between"><Text style={{ fontFamily: 'SpaceGrotesk_700Bold' }} className="text-[20px] text-[#F8F7F0] flex-1">{params.groundTitle || 'Ground'}</Text><View className="bg-[#19331D] px-3 py-2 rounded-xl"><Text className="text-[#3DB54A] font-bold" numberOfLines={1}>{params.pitchName || 'Pitch'}</Text></View></View>
 
             <View className="border-t border-[#30372B] mt-4 pt-4">
               <View className="flex-row items-center mb-2">
@@ -192,7 +193,7 @@ export default function PaymentMethodScreen() {
           </View>
 
           <Text style={{ fontFamily: 'BigShouldersDisplay_700Bold', fontSize: 20 }} className="text-[#BFC1B9] mb-4">PAYMENT METHOD</Text>
-          <View className="rounded-[22px] p-4 mb-5 flex-row items-center border border-[#3DB54A] bg-[#181C16]"><View className="w-14 h-14 rounded-full items-center justify-center bg-[#19331D]"><Ionicons name={paymentConfiguration?.test_payment_enabled ? 'flask-outline' : 'receipt-outline'} size={26} color="#3DB54A" /></View><View className="flex-1 ml-4"><Text style={{ fontFamily: 'SpaceGrotesk_700Bold' }} className="text-[#F8F7F0] text-[18px]">{paymentConfiguration?.test_payment_enabled ? 'Development test booking' : 'Pay through 1-Bill'}</Text><Text className="text-[#AFAFA9] text-sm mt-0.5">{paymentConfiguration?.test_payment_enabled ? 'No real payment will be collected' : 'Use your supported bank or wallet app'}</Text></View><Ionicons name="checkmark-circle" size={30} color="#3DB54A" /></View>
+          <View className="rounded-[22px] p-4 mb-5 flex-row items-center border border-[#3DB54A] bg-[#181C16]"><View className="w-14 h-14 rounded-full items-center justify-center bg-[#19331D]"><Ionicons name={paymentConfiguration?.test_payment_enabled ? 'flask-outline' : 'receipt-outline'} size={26} color="#3DB54A" /></View><View className="flex-1 ml-4"><Text style={{ fontFamily: 'SpaceGrotesk_700Bold' }} className="text-[#F8F7F0] text-[18px]">{paymentConfiguration?.test_payment_enabled ? 'Closed-test booking' : 'Pay through 1-Bill'}</Text><Text className="text-[#AFAFA9] text-sm mt-0.5">{paymentConfiguration?.test_payment_enabled ? 'Test reservation only. No real payment or ground access.' : 'Use your supported bank or wallet app'}</Text></View><Ionicons name="checkmark-circle" size={30} color="#3DB54A" /></View>
 
           {!paymentConfiguration?.test_payment_enabled && <View className="rounded-[22px] p-4 mb-5 border border-[#343A30] bg-[#181C16]">
             <View className="flex-row items-center justify-between mb-3"><View><Text style={{ fontFamily: 'SpaceGrotesk_700Bold' }} className="text-[#F8F7F0] text-base">Private payment profile</Text><Text className="text-[#AFAFA9] text-xs mt-1">Required by the payment provider</Text></View>{savedProfile && <TouchableOpacity onPress={() => setEditBilling((value) => !value)} accessibilityRole="button"><Text className="text-[#3DB54A] font-bold">{editBilling ? 'Use saved' : 'Edit'}</Text></TouchableOpacity>}</View>
@@ -202,16 +203,14 @@ export default function PaymentMethodScreen() {
           <View className="bg-[#1A2119] border border-[#315536] rounded-2xl p-4 mt-5"><View className="flex-row items-center"><Ionicons name="shield-checkmark-outline" size={19} color="#59C462" /><Text style={{ fontFamily: 'SpaceGrotesk_700Bold' }} className="text-[#F3F4EF] ml-2 text-sm">{cancellationPolicy[0].toUpperCase() + cancellationPolicy.slice(1)} cancellation policy</Text></View><Text className="text-[#AFAFA9] text-xs leading-5 mt-2">If you cancel after payment, the current estimate is {expectedRefundPercentage}% of the amount paid. You will have a {cancellationPolicy === 'lenient' ? 30 : cancellationPolicy === 'strict' ? 5 : 15}-minute full-refund grace window after booking.</Text></View>
 
           {isMultiSlotOrder && (
-            <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: !reserveFutureSlots }} onPress={() => setReserveFutureSlots((value) => !value)} className={`rounded-2xl p-4 mb-4 border ${!reserveFutureSlots ? 'bg-[#E8F5E9] border-[#4CAF50]' : 'bg-[#181C16] border-[#343A30]'}`}>
+            <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: !reserveFutureSlots }} onPress={() => setReserveFutureSlots((value) => !value)} className={`rounded-2xl p-4 mb-4 border ${!reserveFutureSlots ? 'bg-[#19331D] border-[#4CAF50]' : 'bg-[#181C16] border-[#343A30]'}`}>
               <View className="flex-row items-start"><Ionicons name={!reserveFutureSlots ? 'checkbox' : 'square-outline'} size={22} color="#3DB54A" /><View className="flex-1 ml-3"><Text className="text-[#F8F7F0] font-bold">Pay for every selected date now</Text><Text className="text-[#AFAFA9] text-xs leading-4 mt-1">Optional. By default, {defaultPayNowSlots.length} slot{defaultPayNowSlots.length === 1 ? '' : 's'} starting within the next {payNowHours} hours are paid now (PKR {defaultDueNow.toLocaleString()}). Later slots stay reserved; payment opens 24 hours before kickoff and closes 12 hours before.</Text></View></View>
             </TouchableOpacity>
           )}
 
         </ScrollView>
-      </KeyboardAvoidingView>
-
       {/* Bottom Sticky Action Bar */}
-      <View className="absolute bottom-0 left-0 right-0 bg-[#171B15] border-t border-[#30372B] px-6 py-5">
+      <View className="bg-[#171B15] border-t border-[#30372B] px-6 py-4">
         <TouchableOpacity
           disabled={loading}
           onPress={handleConfirm}
@@ -232,11 +231,12 @@ export default function PaymentMethodScreen() {
             <ActivityIndicator color="white" />
           ) : (
             <Text style={{ fontFamily: 'SpaceGrotesk_700Bold' }} className="text-white text-xl">
-              {paymentConfiguration?.test_payment_enabled ? 'Confirm test booking' : 'Generate 1-Bill reference'}
+              {paymentConfiguration?.test_payment_enabled ? 'Confirm test reservation' : 'Generate 1-Bill reference'}
             </Text>
           )}
         </TouchableOpacity>
       </View>
+      </KeyboardAvoidingView>
 
       <Toast message={toast} tone="error" onHide={() => setToast(null)} />
     </SafeAreaView>

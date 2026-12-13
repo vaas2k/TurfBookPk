@@ -58,7 +58,7 @@ export default function ProfileSetupScreen() {
 
     const profileData = {
       full_name: fullName.trim(),
-      email: email.trim() || null,
+      email: process.env.EXPO_PUBLIC_CLOSED_TEST_MODE === 'true' ? profile?.email || null : email.trim() || null,
       phone: phone.replace(/\s/g, '') || null,
       city: city,
     };
@@ -150,7 +150,7 @@ export default function ProfileSetupScreen() {
 
               {/* Email */}
               <View>
-                <Text style={{ fontFamily: 'SpaceGrotesk_700Bold' }} className="text-[#F5F5F0] mb-1.5">Email Address</Text>
+                <Text style={{ fontFamily: 'SpaceGrotesk_700Bold' }} className="text-[#F5F5F0] mb-1.5">{process.env.EXPO_PUBLIC_CLOSED_TEST_MODE === 'true' ? 'Verified test email' : 'Email Address'}</Text>
                 <TextInput
                   className={`bg-[#1A1C16] rounded-xl px-4 py-3.5 text-[#F5F5F0] text-base border ${
                     errors.email ? 'border-red-500' : 'border-[#34382E]'
@@ -158,6 +158,7 @@ export default function ProfileSetupScreen() {
                   placeholder="Enter your email address (optional)"
                   placeholderTextColor="#A3A3A3"
                   value={email}
+                  editable={process.env.EXPO_PUBLIC_CLOSED_TEST_MODE !== 'true'}
                   onChangeText={(text) => {
                     setEmail(text);
                     if (errors.email) {

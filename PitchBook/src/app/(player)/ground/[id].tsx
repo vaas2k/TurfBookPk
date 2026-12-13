@@ -851,6 +851,7 @@ export default function GroundDetail() {
                 slotIds: JSON.stringify(selectedSlots.map((slot) => slot.id)),
                 groundTitle: ground.title,
                 groundAddress: ground.address,
+                pitchName: pitches.find((pitch) => pitch.id === selectedPitchId)?.name || 'Pitch',
                 selectedSlots: JSON.stringify(
                   selectedSlots.map((slot) => ({
                     id: slot.id,

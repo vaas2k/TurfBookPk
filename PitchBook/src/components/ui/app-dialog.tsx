@@ -29,6 +29,7 @@ export function AppDialogHost() {
   const [request, setRequest] = useState<DialogRequest | null>(null);
   const [busy, setBusy] = useState(false);
   const sheetRef = useRef<BottomSheetModal>(null);
+  const selectedAction = useRef<AppDialogAction | null>(null);
   const snapPoints = useMemo(() => ['58%', '88%'], []);
   const insets = useSafeAreaInsets();
 
@@ -43,11 +44,24 @@ export function AppDialogHost() {
 
   const actions = request?.actions?.length ? request.actions : [{ text: 'OK' }];
   const initialIndex = actions.length > 2 || (request?.message?.length ?? 0) > 180 ? 1 : 0;
-  const select = async (action: AppDialogAction) => {
+  const select = (action: AppDialogAction) => {
     if (busy) return;
     setBusy(true);
+    selectedAction.current = action;
     sheetRef.current?.dismiss();
-    try { await action.onPress?.(); } finally { setBusy(false); setRequest(null); }
+  };
+  const handleDismiss = () => {
+    const action = selectedAction.current;
+    selectedAction.current = null;
+    setRequest(null);
+    setBusy(false);
+    if (action?.onPress) {
+      setTimeout(() => {
+        void Promise.resolve().then(() => action.onPress?.()).catch(() => {
+          appDialog.alert('Unable to complete action', 'Please try again.');
+        });
+      }, 0);
+    }
   };
   const destructive = actions.some((action) => action.style === 'destructive');
   const renderBackdrop = useCallback(
@@ -66,7 +80,7 @@ export function AppDialogHost() {
     keyboardBehavior="interactive"
     keyboardBlurBehavior="restore"
     backdropComponent={renderBackdrop}
-    onDismiss={() => { if (!busy) setRequest(null); }}
+    onDismiss={handleDismiss}
     backgroundStyle={{ backgroundColor: theme.surfaceRaised }}
     handleIndicatorStyle={{ backgroundColor: theme.muted, width: 48 }}
     topInset={insets.top}

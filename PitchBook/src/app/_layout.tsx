@@ -97,9 +97,9 @@ export default function RootLayout() {
     let active = true;
     void getPushPreferences().catch(() => undefined);
     void registerForPushNotifications().then(async (token) => {
-      if (active && token) await registerPushToken(token, Platform.OS);
+      if (active && useAuthStore.getState().isAuthenticated && token) await registerPushToken(token, Platform.OS);
     }).catch(() => undefined);
-    return listenForNotificationResponses((data) => {
+    const stopListening = listenForNotificationResponses((data) => {
       if (data.paymentId && currentRole !== 'vendor') {
         router.push({ pathname: '/(player)/payment-instructions', params: { paymentId: data.paymentId } } as never);
         return;
@@ -125,6 +125,7 @@ export default function RootLayout() {
       const group = currentRole === 'vendor' ? 'vendor' : 'player';
       router.push(`/(${group})/booking/${bookingId}` as never);
     });
+    return () => { active = false; stopListening(); };
   }, [currentRole, currentUser, router]);
 
   if (configurationError) {

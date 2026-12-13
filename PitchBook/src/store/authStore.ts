@@ -11,7 +11,7 @@ import {
   verifyOtp,
 } from '@/lib/api/auth';
 import { ApiError, setAccessToken } from '@/lib/api/client';
-import { unregisterPushToken } from '@/lib/api/notifications';
+import { clearRegisteredPushToken, preparePushTokenForSignOut, resumePushRegistration } from '@/lib/api/notifications';
 import { clearAllBookingReminders, clearCachedNotificationPreferences } from '@/lib/notifications';
 
 export interface UserProfile {
@@ -55,7 +55,7 @@ interface AuthState {
   error: ApiError | null;
   lastMode?: 'player' | 'vendor' | null;
   lastModeByUser: Record<string, 'player' | 'vendor'>;
-  sendOTP: (phone: string) => Promise<{ error: ApiError | null }>;
+  sendOTP: (phone: string, email?: string) => Promise<{ error: ApiError | null }>;
   verifyOTP: (phone: string, token: string) => Promise<{ error: ApiError | null }>;
   signInWithGoogle: () => Promise<{ error: ApiError | null }>;
   completeProfile: (data: Partial<UserProfile>) => Promise<{ error: ApiError | null }>;
@@ -97,10 +97,10 @@ export const useAuthStore = create<AuthState>()(
     (set, get) => ({
       ...initialState,
 
-      sendOTP: async (phone) => {
+      sendOTP: async (phone, email) => {
         set({ isLoading: true, error: null });
         try {
-          await requestOtp(phone);
+          await requestOtp(phone, email);
           set({ isLoading: false });
           return { error: null };
         } catch (error) {
@@ -114,6 +114,7 @@ export const useAuthStore = create<AuthState>()(
         set({ isLoading: true, error: null });
         try {
           const result = await verifyOtp(phone, token);
+          resumePushRegistration();
           const vendorStatus = await useVendorStore.getState().checkVendorStatus(result.user.id);
           const preferredMode = vendorStatus.isVendor
             ? get().lastModeByUser[result.user.id] ?? 'player'
@@ -159,14 +160,18 @@ export const useAuthStore = create<AuthState>()(
           const preferredMode = currentUserId ? get().lastModeByUser[currentUserId] ?? get().role : get().role;
         set({ isLoading: true });
         try {
-          await unregisterPushToken().catch(() => undefined);
-          await apiSignOut();
-        } finally {
+          const pushToken = await preparePushTokenForSignOut();
+          await apiSignOut(pushToken);
+          await clearRegisteredPushToken().catch(() => undefined);
           await clearAllBookingReminders().catch(() => undefined);
           await clearCachedNotificationPreferences().catch(() => undefined);
           setAccessToken(null);
           set({ ...initialState, lastMode: preferredMode, lastModeByUser: get().lastModeByUser, isLoading: false });
           useVendorStore.getState().clearVendor();
+        } catch (error) {
+          resumePushRegistration();
+          set({ isLoading: false, error: toApiError(error) });
+          throw error;
         }
       },
 
@@ -174,6 +179,7 @@ export const useAuthStore = create<AuthState>()(
         set({ isLoading: true });
         try {
           const result = await refreshSession();
+          resumePushRegistration();
           const vendorStatus = await useVendorStore.getState().checkVendorStatus(result.user.id);
           const preferredMode = vendorStatus.isVendor
             ? get().lastModeByUser[result.user.id] ?? 'player'

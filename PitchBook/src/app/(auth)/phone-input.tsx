@@ -1,6 +1,6 @@
 import {
   View, Text, TextInput, TouchableOpacity,
-  KeyboardAvoidingView, Platform, ActivityIndicator, StyleSheet
+  KeyboardAvoidingView, Platform, ActivityIndicator, StyleSheet, ScrollView, Image
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -12,6 +12,7 @@ import { appDialog } from '@/components/ui/app-dialog';
 
 export default function PhoneInputScreen() {
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const { sendOTP, error, clearError } = useAuthStore();
 
@@ -43,9 +44,15 @@ export default function PhoneInputScreen() {
       appDialog.alert('Invalid Number', 'Please enter a valid 10-digit phone number');
       return;
     }
+    const closedTest = process.env.EXPO_PUBLIC_CLOSED_TEST_MODE === 'true';
+    const normalizedEmail = email.trim().toLowerCase();
+    if (closedTest && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      appDialog.alert('Invalid Email', 'Enter an email address to receive your test login code.');
+      return;
+    }
 
     setIsLoading(true);
-    const { error: sendError } = await sendOTP(`92${cleanPhone}`);
+    const { error: sendError } = await sendOTP(`92${cleanPhone}`, closedTest ? normalizedEmail : undefined);
     setIsLoading(false);
 
     if (sendError) {
@@ -53,7 +60,7 @@ export default function PhoneInputScreen() {
     } else {
       router.push({
         pathname: '/(auth)/otp-verification',
-        params: { phone: cleanPhone }
+        params: { phone: cleanPhone, ...(closedTest ? { email: normalizedEmail } : {}) }
       });
     }
   };
@@ -65,16 +72,17 @@ export default function PhoneInputScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
       >
-        <View style={styles.content}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           
           <View style={styles.header}>
             <View style={styles.iconContainer}>
-              <Ionicons name="football" size={32} color="#10B981" />
+              <Image source={require('../../../assets/images/turfbook-logo.png')} style={{ width: 48, height: 48 }} resizeMode="contain" accessibilityLabel="TurfBookPK logo" />
             </View>
             <Text style={styles.title}>Welcome to TurfBookPK</Text>
             <Text style={styles.subtitle}>
               Enter your phone number to continue
             </Text>
+            {process.env.EXPO_PUBLIC_CLOSED_TEST_MODE === 'true' && <Text style={styles.subtitle}>Closed test: enter your phone and email. We will lock them together after you verify the code.</Text>}
           </View>
 
           <View style={styles.formContainer}>
@@ -99,6 +107,7 @@ export default function PhoneInputScreen() {
                 keyboardAppearance="dark"
               />
             </View>
+            {process.env.EXPO_PUBLIC_CLOSED_TEST_MODE === 'true' && <View style={{ marginTop: 20 }}><Text style={styles.label}>Email for test code</Text><View style={styles.inputWrapper}><TextInput accessibilityLabel="Email for test login code" style={styles.input} placeholder="you@example.com" placeholderTextColor="#64748B" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="emailAddress" value={email} onChangeText={setEmail} editable={!isLoading} /></View></View>}
             
             {error && (
               <View style={styles.errorBox} accessibilityRole="alert">
@@ -119,7 +128,7 @@ export default function PhoneInputScreen() {
               {isLoading ? (
                 <ActivityIndicator color="#fff" />
               ) : (
-                <Text style={styles.primaryButtonText}>Continue with Phone</Text>
+                <Text style={styles.primaryButtonText}>{process.env.EXPO_PUBLIC_CLOSED_TEST_MODE === 'true' ? 'Email My Code' : 'Continue with Phone'}</Text>
               )}
             </TouchableOpacity>
 
@@ -127,7 +136,7 @@ export default function PhoneInputScreen() {
                 phone OTP as its only account sign-in method for the MVP. */}
           </View>
           
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -135,7 +144,7 @@ export default function PhoneInputScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#12130F' },
-  content: { flex: 1, paddingHorizontal: 24, paddingTop: 28 },
+  content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 28, paddingBottom: 28 },
   
   header: { alignItems: 'center', marginBottom: 30 },
   iconContainer: { width: 60, height: 60, borderRadius: 20, backgroundColor: 'rgba(62,175,76,.12)', borderWidth: 1, borderColor: 'rgba(62,175,76,.3)', alignItems: 'center', justifyContent: 'center', marginBottom: 18 },

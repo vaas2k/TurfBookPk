@@ -3,8 +3,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { formatTimeRange12 } from '@/lib/time';
-import * as Calendar from 'expo-calendar/legacy';
-import { appDialog } from '@/components/ui/app-dialog';
 import { useAppearanceStore } from '@/store/appearanceStore';
 import { playerThemes } from '@/theme/playerTheme';
 import { formatPitchSide } from '@/lib/pitch';
@@ -29,7 +27,7 @@ export default function BookingConfirmation() {
 
   if (!hasValidBooking) {
     return (
-      <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 justify-center items-center px-6" style={{ backgroundColor: theme.canvas }}>
+      <SafeAreaView edges={['top', 'bottom', 'left', 'right']} className="flex-1 justify-center items-center px-6" style={{ backgroundColor: theme.canvas }}>
         <StatusBar barStyle={appearance === 'dark' ? 'light-content' : 'dark-content'} />
         <View className="w-20 h-20 rounded-full items-center justify-center mb-4" style={{ backgroundColor: theme.surface }}>
           <Ionicons name="alert-circle-outline" size={48} color={theme.muted} />
@@ -64,39 +62,12 @@ export default function BookingConfirmation() {
   const handleShare = async () => {
     try {
       await Share.share({
-        message: `I've booked ${bookingDetails.ground} on ${bookingDetails.date} at ${bookingDetails.time}! Join me! ⚽ (Booking #${bookingDetails.bookingNumber})`,
+        message: process.env.EXPO_PUBLIC_CLOSED_TEST_MODE === 'true'
+          ? `TurfBookPK test booking at ${bookingDetails.ground} on ${bookingDetails.date} at ${bookingDetails.time}. No real ground access is reserved. (Test booking #${bookingDetails.bookingNumber})`
+          : `I've booked ${bookingDetails.ground} on ${bookingDetails.date} at ${bookingDetails.time}! Join me! ⚽ (Booking #${bookingDetails.bookingNumber})`,
       });
     } catch {
       // Ignore user dismissal
-    }
-  };
-
-  const handleAddToCalendar = async () => {
-    try {
-      const { status } = await Calendar.requestCalendarPermissionsAsync();
-
-      if (status === 'granted') {
-        const calendars = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT);
-        const defaultCalendar = calendars.find(cal => cal.isPrimary) || calendars[0];
-
-        const eventDate = new Date(`${params.date}T${params.startTime}`);
-        const eventEndDate = new Date(`${params.date}T${params.endTime}`);
-
-        await Calendar.createEventAsync(defaultCalendar.id, {
-          title: `Football at ${bookingDetails.ground}`,
-          location: bookingDetails.location,
-          startDate: eventDate,
-          endDate: eventEndDate,
-          notes: `Booked via TurfBookPK. Booking Number: ${bookingDetails.bookingNumber}`,
-          alarms: [{ relativeOffset: -30 }],
-        });
-
-        appDialog.alert('Success', 'Event added to your calendar!');
-      } else {
-        appDialog.alert('Permission Denied', 'Please allow calendar access in settings to add events.');
-      }
-    } catch {
-      appDialog.alert('Error', 'Failed to add event to calendar.');
     }
   };
 
@@ -105,8 +76,9 @@ export default function BookingConfirmation() {
   };
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} className="flex-1" style={{ backgroundColor: theme.canvas }}>
+    <SafeAreaView edges={['top', 'bottom', 'left', 'right']} className="flex-1" style={{ backgroundColor: theme.canvas }}>
       <StatusBar barStyle={appearance === 'dark' ? 'light-content' : 'dark-content'} />
+      {process.env.EXPO_PUBLIC_CLOSED_TEST_MODE === 'true' && <Text className="mx-5 mt-3 rounded-xl bg-[#3B3017] px-4 py-3 text-center text-[#F8D889]">Closed-test reservation only. No money was collected and this does not grant ground access.</Text>}
 
       <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
         {/* Success Header */}
@@ -117,9 +89,9 @@ export default function BookingConfirmation() {
           >
             <Ionicons name="checkmark-circle" size={58} color="#3DB54A" />
           </View>
-          <Text style={{ fontFamily: 'BigShouldersDisplay_800ExtraBold', fontSize: 30, letterSpacing: 0.3, color: theme.text }}>YOU'RE BOOKED!</Text>
+          <Text style={{ fontFamily: 'BigShouldersDisplay_800ExtraBold', fontSize: 30, letterSpacing: 0.3, color: theme.text }}>{process.env.EXPO_PUBLIC_CLOSED_TEST_MODE === 'true' ? 'TEST BOOKING SAVED' : "YOU'RE BOOKED!"}</Text>
           <Text style={{ color: theme.subtle }} className="text-center mt-3 text-[15px]">
-            A confirmation SMS is on its way to your squad.
+            {process.env.EXPO_PUBLIC_CLOSED_TEST_MODE === 'true' ? 'This tests the booking flow. No money moved and the ground is not reserved for real play.' : 'Your booking details are saved in My Bookings.'}
           </Text>
         </View>
 
@@ -149,16 +121,6 @@ export default function BookingConfirmation() {
           >
             <Ionicons name="share-social-outline" size={20} color="white" />
             <Text className="text-white font-bold text-xl ml-2">Share with Squad</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Add booking to calendar"
-            className="flex-row items-center justify-center py-4 rounded-full border-2 border-[#F5A623] mb-3"
-            onPress={handleAddToCalendar}
-          >
-            <Ionicons name="calendar-outline" size={20} color="#F5A623" />
-            <Text className="text-[#F5A623] font-bold text-xl ml-2">Add to Calendar</Text>
           </TouchableOpacity>
 
           <TouchableOpacity

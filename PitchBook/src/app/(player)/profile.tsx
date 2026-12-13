@@ -6,6 +6,7 @@ import {
   Text,
   TouchableOpacity,
   Image,
+  Linking,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -47,8 +48,13 @@ export default function ProfileScreen() {
         text: "Logout",
         style: "destructive",
         onPress: async () => {
-          await signOut();
-          router.replace("/(auth)/phone-input");
+          try {
+            await signOut();
+            router.replace("/(auth)/phone-input");
+          } catch (error) {
+            const detail = error && typeof error === "object" && "message" in error ? String(error.message) : "Please try again.";
+            setTimeout(() => appDialog.alert("Could not log out", `${detail}\nYou are still signed in on this device.`), 0);
+          }
         },
       },
     ]);
@@ -276,6 +282,7 @@ export default function ProfileScreen() {
             {row("Help Center & Support", () =>
               router.push("/(player)/help-support"),
             )}
+            {process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL && row("Privacy Policy", () => { void Linking.openURL(process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL!); })}
           </View>
           <View className="rounded-[18px] overflow-hidden mt-7" style={{ backgroundColor: theme.surface }}>
             {row("Log Out", handleLogout)}

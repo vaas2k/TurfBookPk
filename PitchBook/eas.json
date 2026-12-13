@@ -11,6 +11,16 @@
     "preview": {
       "distribution": "internal"
     },
+    "closed-test": {
+      "distribution": "store",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_CLOSED_TEST_MODE": "true",
+        "EXPO_PUBLIC_CLOSED_TEST_STORE_BUILD": "true",
+        "EXPO_PUBLIC_API_URL": "https://api.turfbookpk.com/api",
+        "EXPO_PUBLIC_PRIVACY_POLICY_URL": "https://www.turfbookpk.com/privacy-policy"
+      }
+    },
     "production": {
       "autoIncrement": true
     }

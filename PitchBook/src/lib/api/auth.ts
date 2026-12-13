@@ -7,10 +7,10 @@ interface AuthPayload {
   session: AuthSession;
 }
 
-export async function requestOtp(phone: string): Promise<void> {
+export async function requestOtp(phone: string, email?: string): Promise<void> {
   await apiRequest('/auth/otp/request', {
     method: 'POST',
-    data: { phone },
+    data: { phone, ...(email ? { email } : {}) },
   });
 }
 
@@ -43,17 +43,15 @@ export async function requestAccountDeletion(): Promise<{ status: string; messag
   return apiRequest('/auth/me/deletion-request', { method: 'POST', data: {} });
 }
 
-export async function signOut(): Promise<void> {
+export async function signOut(pushToken: string | null = null): Promise<void> {
   const refreshToken = await getRefreshToken();
-  try {
-    await apiRequest('/auth/logout', {
-      method: 'POST',
-      data: { refreshToken },
-    }, false);
-  } finally {
-    setAccessToken(null);
-    await clearRefreshToken();
-  }
+  if (!refreshToken) throw { code: 'unauthorized', message: 'Your saved session is missing. Please restart the app and try again.' };
+  await apiRequest('/auth/logout', {
+    method: 'POST',
+    data: { refreshToken, ...(pushToken ? { pushToken } : {}) },
+  }, false);
+  await clearRefreshToken();
+  setAccessToken(null);
 }
 
 async function saveSession(session: AuthSession): Promise<void> {
