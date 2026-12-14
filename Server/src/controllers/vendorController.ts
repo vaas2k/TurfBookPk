@@ -100,17 +100,25 @@ export class VendorController {
 
   activateMode = async (request: AuthenticatedRequest, response: Response): Promise<void> => {
     if (!request.auth) throw new AppError('unauthorized', 'Authentication is required', 401);
+    const mode = request.body?.mode === undefined ? 'vendor' : request.body.mode;
+    if (mode !== 'player' && mode !== 'vendor') throw new AppError('invalid_mode', 'Choose player or vendor mode', 422);
+    const [account] = await db.select({ role: users.role }).from(users).where(eq(users.id, request.auth.userId)).limit(1);
+    if (!account) throw new AppError('not_found', 'User account was not found', 404);
+    if (account.role === 'admin') throw new AppError('admin_mode_locked', 'Administrator accounts cannot change mode here', 403);
     const vendor = await db.select({ id: vendors.id, verificationStatus: vendors.verificationStatus })
       .from(vendors)
       .where(eq(vendors.userId, request.auth.userId))
       .limit(1);
     if (!vendor[0]) throw new AppError('vendor_required', 'A vendor profile is required', 403);
-    if (vendor[0].verificationStatus !== 'approved') throw new AppError('vendor_verification_required', 'Your vendor verification must be approved before switching to vendor mode', 403);
-
-    await db.update(users)
-      .set({ role: 'vendor', updatedAt: new Date() })
-      .where(eq(users.id, request.auth.userId));
-    response.json({ message: 'Vendor mode activated' });
+    if (mode === 'vendor') {
+      if (vendor[0].verificationStatus !== 'approved') throw new AppError('vendor_verification_required', 'Your vendor verification must be approved before switching to vendor mode', 403);
+    }
+    const [updated] = await db.update(users)
+      .set({ role: mode, updatedAt: new Date() })
+      .where(eq(users.id, request.auth.userId))
+      .returning({ role: users.role });
+    if (!updated) throw new AppError('not_found', 'User account was not found', 404);
+    response.json({ role: updated.role, message: `${mode === 'player' ? 'Player' : 'Vendor'} mode activated` });
   };
 
   earnings = async (request: AuthenticatedRequest, response: Response): Promise<void> => {
