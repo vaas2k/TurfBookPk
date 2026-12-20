@@ -6,6 +6,12 @@ import { AppError } from '../helpers/errors.js';
 import { AuthenticatedRequest } from '../middleware/auth.js';
 
 export class ReviewController {
+  bookingStatus = async (request: AuthenticatedRequest, response: Response): Promise<void> => {
+    if (!request.auth) throw new AppError('unauthorized', 'Authentication is required', 401);
+    const bookingId = String(request.params.bookingId || '');
+    const [review] = await db.select({ id: reviews.id }).from(reviews).where(and(eq(reviews.bookingId, bookingId), eq(reviews.playerId, request.auth.userId))).limit(1);
+    response.json({ reviewed: Boolean(review) });
+  };
   list = async (request: AuthenticatedRequest, response: Response): Promise<void> => {
     const groundId = String(request.params.groundId || '');
     const page = Number(request.query.page ?? 1); const limit = Number(request.query.limit ?? 50);
@@ -25,8 +31,8 @@ export class ReviewController {
     const booking = (await db.select().from(bookings).where(and(eq(bookings.id, bookingId), eq(bookings.playerId, request.auth.userId))).limit(1))[0];
     if (!booking || booking.status !== 'completed') throw new AppError('review_not_allowed', 'Only completed bookings can be reviewed', 409);
     const review = await db.transaction(async (tx) => {
-      const [created] = await tx.insert(reviews).values({ bookingId, groundId: booking.groundId, playerId: request.auth!.userId, rating, comment }).returning();
-      if (!created) throw new AppError('review_failed', 'Unable to save review', 500);
+      const [created] = await tx.insert(reviews).values({ bookingId, groundId: booking.groundId, playerId: request.auth!.userId, rating, comment }).onConflictDoNothing({ target: reviews.bookingId }).returning();
+      if (!created) throw new AppError('review_exists', 'You already reviewed this booking.', 409);
       const stats = (await tx.select({ rating: sql<number>`coalesce(round(avg(${reviews.rating})::numeric, 2), 0)`, count: sql<number>`count(*)::int` }).from(reviews).where(eq(reviews.groundId, booking.groundId)))[0]!;
       await tx.update(grounds).set({ rating: stats.rating, totalReviews: stats.count, updatedAt: new Date() }).where(eq(grounds.id, booking.groundId));
       return created;

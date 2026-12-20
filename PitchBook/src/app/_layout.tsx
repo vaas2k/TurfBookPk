@@ -10,7 +10,7 @@ import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, In
 import { SpaceGrotesk_400Regular, SpaceGrotesk_500Medium, SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
 import { BigShouldersDisplay_700Bold, BigShouldersDisplay_800ExtraBold } from '@expo-google-fonts/big-shoulders-display';
 import { getApiConfigurationError } from '@/lib/api/client';
-import { AppDialogHost } from '@/components/ui/app-dialog';
+import { AppDialogHost, appDialog } from '@/components/ui/app-dialog';
 import { useAppearanceStore } from '@/store/appearanceStore';
 import { colorScheme } from 'nativewind';
 import { listenForNotificationResponses, registerForPushNotifications } from '@/lib/notifications';
@@ -99,8 +99,17 @@ export default function RootLayout() {
     void registerForPushNotifications().then(async (token) => {
       if (active && useAuthStore.getState().isAuthenticated && token) await registerPushToken(token, Platform.OS);
     }).catch(() => undefined);
-    const stopListening = listenForNotificationResponses((data) => {
-      if (data.paymentId && currentRole !== 'vendor') {
+    const stopListening = listenForNotificationResponses((data) => { void (async () => {
+      const targetMode = data.destination === 'ground_verification' ? 'vendor'
+        : data.destination === 'vendor_verification' || data.destination === 'manager_booking' ? 'player'
+        : data.audience === 'vendor' || data.audience === 'player' ? data.audience : currentRole;
+      if (targetMode && targetMode !== currentRole) {
+        const result = targetMode === 'vendor'
+          ? await useAuthStore.getState().switchToVendor()
+          : await useAuthStore.getState().switchToPlayer();
+        if (result.error) { appDialog.alert('Unable to open notification', result.error.message); return; }
+      }
+      if (data.paymentId && targetMode !== 'vendor') {
         router.push({ pathname: '/(player)/payment-instructions', params: { paymentId: data.paymentId } } as never);
         return;
       }
@@ -118,13 +127,13 @@ export default function RootLayout() {
         router.push({ pathname: '/(player)/manager-booking', params: { id: bookingId } } as never);
         return;
       }
-      if (data.destination === 'match_hub' && currentRole !== 'vendor') {
+      if (data.destination === 'match_hub' && targetMode !== 'vendor') {
         router.push({ pathname: '/(player)/match-hub/[id]', params: { id: bookingId } } as never);
         return;
       }
-      const group = currentRole === 'vendor' ? 'vendor' : 'player';
+      const group = targetMode === 'vendor' ? 'vendor' : 'player';
       router.push(`/(${group})/booking/${bookingId}` as never);
-    });
+    })(); });
     return () => { active = false; stopListening(); };
   }, [currentRole, currentUser, router]);
 

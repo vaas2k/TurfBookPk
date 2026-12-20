@@ -38,7 +38,7 @@ export function BookingStatusBadge({ status, paymentStatus, isRecurringReservati
       iconColor = '#1D4ED8';
       break;
     case 'cancelled':
-      label = paymentStatus === 'refund_pending' ? 'Cancelled (Refund Pending)' : 'Cancelled';
+      label = paymentStatus === 'refund_pending' ? 'Refund pending' : 'Cancelled';
       borderClass = 'border-[#DC2626]';
       textClass = 'text-[#DC2626]';
       iconName = 'close-circle';

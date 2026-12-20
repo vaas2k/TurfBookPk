@@ -113,6 +113,7 @@ export default function PlayerHome() {
       if (showRefreshIndicator) setRefreshing(true);
       setHomeLoadError(null);
       let position: { latitude: number; longitude: number } | null = null;
+      let detectedCity = profile?.city || "Your area";
       try {
         try {
           const permission = await Location.getForegroundPermissionsAsync();
@@ -130,21 +131,18 @@ export default function PlayerHome() {
             const place = (
               await Location.reverseGeocodeAsync(current.coords)
             )[0];
-            setHomeCity(
+            detectedCity =
               place?.city ||
                 place?.subregion ||
                 place?.district ||
                 place?.region ||
                 profile?.city ||
-                "Your area",
-            );
-          } else {
-            setHomeCity(profile?.city || "Your area");
+                "Your area";
           }
         } catch {
           // Discovery remains useful when GPS is off or unavailable (including emulators).
-          setHomeCity(profile?.city || "Your area");
         }
+        setHomeCity(detectedCity);
         const discovery = await searchPublicGrounds({
           availability_date: today(),
           page: 1,
@@ -152,7 +150,7 @@ export default function PlayerHome() {
           sort: "recommended",
         });
         const [notifications, viewed] = await Promise.all([
-          getNotifications().catch(() => null),
+          getNotifications(1, 50, 'player').catch(() => null),
           listRecentlyViewedGrounds().catch(() => null),
         ]);
         if (notifications) setUnreadNotifications(notifications.unread_count);
@@ -191,7 +189,7 @@ export default function PlayerHome() {
           void saveHomeFeedCache({
             userId: user.id,
             date: today(),
-            city: homeCity,
+            city: detectedCity,
             grounds: current,
             recent: viewed || [],
           });
@@ -205,7 +203,7 @@ export default function PlayerHome() {
         if (showRefreshIndicator) setRefreshing(false);
       }
     },
-    [homeCity, profile?.city, user?.id],
+    [profile?.city, user?.id],
   );
 
   useFocusEffect(
@@ -313,7 +311,6 @@ export default function PlayerHome() {
             >
               {homeCity}
             </Text>
-            <Ionicons name="chevron-down" size={16} color={theme.text} />
           </View>
           <TouchableOpacity
             className="w-11 h-11 rounded-full items-center justify-center border"

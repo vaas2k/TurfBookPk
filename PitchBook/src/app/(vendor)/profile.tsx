@@ -52,7 +52,7 @@ export default function VendorProfile() {
   const handleSwitchToPlayer = () => {
     appDialog.alert(
       'Switch to Player Mode',
-      'You will switch back to player view. You can switch back to vendor anytime from the player home screen.',
+      'You will switch to player view. You can return to vendor mode from your player profile.',
       [
         { text: 'Cancel', style: 'cancel' },
         { 

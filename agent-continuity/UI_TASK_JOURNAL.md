@@ -211,3 +211,30 @@ This journal is intentionally separate from `TASK_JOURNAL.md`. It records visual
 - Rebuilt the splash and three onboarding screens to match the supplied Figma/onboarding exports, including discovery ? booking ? community order, artwork, typography, spacing, controls, and native transitions.
 - Replaced the placeholder Expo logo references for app icon, Android foreground, favicon, and native splash with the supplied TurfBookPK logo. Updated the native splash background to dark.
 - Verified mobile TypeScript, targeted ESLint, and diff formatting. Native icon/splash changes require a new development build to appear; the React screens can refresh in the current development session.
+# 2026-12-12 — Vendor home header
+
+- Removed the redundant Book button from the vendor dashboard header. Vendors can still switch to player mode from Profile.
+
+# 2026-12-12 — TurfBookPK logo consistency
+
+- Used the existing TurfBookPK logo asset on phone sign-in, booking details, and the onboarding wordmark. Added a compact logo and TurfBookPK wordmark to the vendor home header. Kept football icons that label ground, match, or navigation actions.
+
+# 2026-12-12 — Android checkout and confirmation safe area
+
+- Moved the payment method confirm action from an absolute overlay into the layout and enabled the bottom safe area so Android navigation buttons cannot cover it. Enabled bottom safe area on booking confirmation and removed its Add to Calendar action and permission code. Mobile typecheck and lint pass; no Android device was attached for visual verification.
+
+# 2026-12-12 - Empty dialog after booking cancellation
+
+- Fixed the shared bottom-sheet dialog so a selected action runs only after the sheet finishes dismissing. The dialog now clears its previous content before invoking the action, preventing the empty follow-up sheet with only an OK button after booking cancellation. Mobile TypeScript, focused ESLint, and diff validation passed; device retest remains.
+# 2026-12-19 - iPhone closed-test UI feedback
+
+- Enabled iOS phone-number autofill hints and normalized suggested Pakistani numbers in login. First-time profile setup now starts with an empty name instead of the placeholder Player.
+- Clarified pitch creation and schedule selection with visible stages, selected states, side labels, and a direct route from new pitch to its schedule. Made peak-pricing day choices and their selected state explicit.
+- Emphasized both slot start and end times in booking-time controls. Device visual verification remains for the next TestFlight build.
+
+# 2026-12-20 - Closed-test UI feedback items 9-18
+
+- Split cancelled bookings with pending refunds into their own section, moved still-confirmed ended matches out of Past until backend completion, and clarified the finishing state.
+- Added a smaller Android adaptive icon and a TurfBookPK monochrome notification icon, a gallery position indicator, and a working See all reviews action with review pagination.
+- Moved shared error toasts to the top safe area, hid internal request references from user-facing API errors, removed the false city dropdown arrow, and refreshed the home city from location before caching.
+- Improved keyboard dismissal in discovery and keyboard avoidance in Match Hub. Mobile typecheck and lint pass; native Android icon changes need a new build and keyboard behavior needs device verification.

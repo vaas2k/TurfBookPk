@@ -6,7 +6,7 @@
 
 ## Which policy applies?
 
-Every ground uses **Lenient**, **Standard** or **Strict** terms. The policy shown when you book stays with that booking, even if the vendor later changes it. The app shows the refund quote before you confirm cancellation. Percentages apply to the amount paid for that booking. Time remaining is measured at cancellation until the slot start. Exact tier boundaries receive the more generous tier.
+Every ground uses **Lenient**, **Standard** or **Strict** terms. The policy shown when you book stays with that booking, even if the vendor later changes it. The app shows the refund quote before you confirm cancellation. Percentages apply to the booking amount recorded as paid in the app. Treatment of any separate 1-Bill service charge still needs confirmation. Time remaining is measured at cancellation until the slot start. Exact tier boundaries receive the more generous tier.
 
 | Time before slot starts | Lenient | Standard | Strict |
 | --- | ---: | ---: | ---: |

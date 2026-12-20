@@ -16,7 +16,7 @@ export async function escalateStaleClinkGeneration(now = new Date()): Promise<nu
       const [updated] = await tx.update(paymentAttempts).set({ providerStatus: 'unknown', reviewStatus: 'manual_review', providerError: 'Generation interrupted; confirm with provider before retrying or releasing the hold', updatedAt: now })
         .where(and(eq(paymentAttempts.id, candidate.id), eq(paymentAttempts.providerStatus, 'initializing'))).returning({ id: paymentAttempts.id });
       if (!updated) return false;
-      if (admins.length) await tx.insert(notifications).values(admins.map((admin) => ({ userId: admin.id, type: 'payment_review', title: 'Payment generation needs review', message: 'A 1-Bill reference request was interrupted. Check the payment attempt before retrying.', data: { paymentId: candidate.id } })));
+      if (admins.length) await tx.insert(notifications).values(admins.map((admin) => ({ userId: admin.id, type: 'payment_review', audience: 'admin', title: 'Payment generation needs review', message: 'A 1-Bill reference request was interrupted. Check the payment attempt before retrying.', data: { paymentId: candidate.id } })));
       return true;
     });
     if (changed) escalated += 1;

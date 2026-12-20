@@ -88,7 +88,7 @@ function OwnerHomeView({
         <View className="pt-4 flex-row justify-between items-start">
           <View className="flex-1 mr-3">
             <View className="flex-row items-center">
-              <Image source={require('../../../assets/images/turfbook-logo.png')} style={{ width: 31, height: 31, marginRight: 7 }} resizeMode="contain" accessibilityLabel="TurfBookPK logo" />
+              <Image source={require('../../../assets/images/logo/trufbookPK-resize.png')} style={{ width: 31, height: 31, marginRight: 7 }} resizeMode="contain" accessibilityLabel="TurfBookPK logo" />
               <Text style={{ fontFamily: "SpaceGrotesk_700Bold" }} className="text-[#52C45D] text-[12px] tracking-widest">
                 TURF<Text className="text-[#F3F3EE]">BOOKPK</Text>
               </Text>
@@ -337,7 +337,7 @@ export default function VendorDashboard() {
     try {
       const [items, notifications, bookings] = await Promise.all([
         listVendorGrounds(),
-        getNotifications(),
+        getNotifications(1, 50, 'vendor'),
         listVendorBookings(),
       ]);
       const today = new Date(Date.now() + 5 * 60 * 60 * 1000)

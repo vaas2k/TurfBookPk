@@ -23,7 +23,7 @@ import { shortBookingReference } from '@/lib/booking-reference';
 interface BookingSection {
   title: string;
   data: BookingProfile[];
-  key: 'pending' | 'upcoming' | 'completed' | 'cancelled';
+  key: 'pending' | 'upcoming' | 'completed' | 'refund_pending' | 'cancelled';
 }
 
 export default function BookingsScreen() {
@@ -73,27 +73,22 @@ export default function BookingsScreen() {
   }, [load]);
 
   const sections: BookingSection[] = useMemo(() => {
-    const now = Date.now();
-
     const pending: BookingProfile[] = [];
     const upcoming: BookingProfile[] = [];
     const completed: BookingProfile[] = [];
+    const refundPending: BookingProfile[] = [];
     const cancelled: BookingProfile[] = [];
 
     bookings.forEach((item) => {
       if (item.status === 'pending_payment') {
         pending.push(item);
       } else if (item.status === 'cancelled' || item.status === 'expired') {
-        cancelled.push(item);
+        if (item.payment_status === 'refund_pending') refundPending.push(item);
+        else cancelled.push(item);
       } else if (item.status === 'completed' || item.status === 'no_show') {
         completed.push(item);
       } else if (item.status === 'confirmed') {
-        const isPast = new Date(`${item.end_date || item.date}T${item.end_time}+05:00`).getTime() <= now;
-        if (isPast) {
-          completed.push(item);
-        } else {
-          upcoming.push(item);
-        }
+        upcoming.push(item);
       } else {
         completed.push(item);
       }
@@ -104,10 +99,13 @@ export default function BookingsScreen() {
       result.push({ title: 'Pending Payment / On Hold', data: pending, key: 'pending' });
     }
     if (upcoming.length > 0) {
-      result.push({ title: 'Upcoming Bookings', data: upcoming, key: 'upcoming' });
+      result.push({ title: 'Upcoming & Finishing', data: upcoming, key: 'upcoming' });
     }
     if (completed.length > 0) {
-      result.push({ title: 'Completed & Past', data: completed, key: 'completed' });
+      result.push({ title: 'Completed Matches', data: completed, key: 'completed' });
+    }
+    if (refundPending.length > 0) {
+      result.push({ title: 'Refund Pending', data: refundPending, key: 'refund_pending' });
     }
     if (cancelled.length > 0) {
       result.push({ title: 'Cancelled & Expired', data: cancelled, key: 'cancelled' });
@@ -117,10 +115,11 @@ export default function BookingsScreen() {
 
   const visibleSections = useMemo(() => sections.filter((section) => bookingTab === 'upcoming'
     ? section.key === 'pending' || section.key === 'upcoming'
-    : bookingTab === 'past' ? section.key === 'completed' : section.key === 'cancelled'), [bookingTab, sections]);
+    : bookingTab === 'past' ? section.key === 'completed' : section.key === 'cancelled' || section.key === 'refund_pending'), [bookingTab, sections]);
 
   const renderBookingItem = ({ item }: { item: BookingProfile }) => {
     const paymentOpen = item.is_recurring_reservation && item.status === 'pending_payment' && !!item.payment_window_opens_at && !!item.reservation_expires_at && new Date(item.payment_window_opens_at).getTime() <= Date.now() && new Date(item.reservation_expires_at).getTime() > Date.now();
+    const awaitingCompletion = item.status === 'confirmed' && new Date(`${item.end_date || item.date}T${item.end_time}+05:00`).getTime() <= Date.now();
     return <TouchableOpacity
       accessibilityRole="button"
       accessibilityLabel={`View booking ${shortBookingReference(item.booking_number)} for ${item.ground_title}`}
@@ -144,7 +143,7 @@ export default function BookingsScreen() {
             {item.date} · {formatTimeRange12(item.start_time, item.end_time)}
           </Text>
         </View>
-        <BookingStatusBadge status={item.status} paymentStatus={item.payment_status} isRecurringReservation={item.is_recurring_reservation} />
+        {awaitingCompletion ? <View className="rounded-full border border-[#B45309] px-2.5 py-1"><Text className="text-[#D99A38] text-xs font-bold">Finishing</Text></View> : <BookingStatusBadge status={item.status} paymentStatus={item.payment_status} isRecurringReservation={item.is_recurring_reservation} />}
       </View>
 
       <View className="flex-row justify-between items-center mt-3 pt-3 border-t" style={{ borderTopColor: theme.border }}>

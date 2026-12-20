@@ -12,11 +12,12 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import {
   GroundReview,
-  listGroundReviews,
+  listGroundReviewsPage,
   reportReview,
 } from "@/lib/api/reviews";
 import { goBackOrReplace } from "@/lib/navigation";
 import { appDialog } from "@/components/ui/app-dialog";
+import { Toast } from "@/components/ui/toast";
 import { useAppearanceStore } from "@/store/appearanceStore";
 import { playerThemes } from "@/theme/playerTheme";
 
@@ -30,17 +31,39 @@ export default function ReviewsScreen() {
   }>();
   const [reviews, setReviews] = useState<GroundReview[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [total, setTotal] = useState(0);
+  const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
     if (!groundId) {
       setLoading(false);
       return;
     }
     try {
-      setReviews(await listGroundReviews(groundId));
+      const result = await listGroundReviewsPage(groundId, 1);
+      setReviews(result.reviews);
+      setPage(1);
+      setHasMore(result.pagination.has_more);
+      setTotal(result.pagination.total);
+    } catch (caught: any) {
+      setError(caught?.message || 'Unable to load reviews.');
     } finally {
       setLoading(false);
     }
   }, [groundId]);
+  const loadMore = async () => {
+    if (!groundId || !hasMore || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const result = await listGroundReviewsPage(groundId, page + 1);
+      setReviews((current) => [...current, ...result.reviews]);
+      setPage(page + 1);
+      setHasMore(result.pagination.has_more);
+    } catch (caught: any) { setError(caught?.message || 'Unable to load more reviews.');
+    } finally { setLoadingMore(false); }
+  };
   useEffect(() => {
     load();
   }, [load]);
@@ -149,7 +172,7 @@ export default function ReviewsScreen() {
                     ))}
                   </View>
                   <Text style={{ color: theme.muted }} className="text-sm mt-1">
-                    {reviews.length} reviews
+                    {total} reviews
                   </Text>
                 </View>
                 <Text
@@ -225,6 +248,7 @@ export default function ReviewsScreen() {
                   )}
                 </View>
               ))}
+              {hasMore && <TouchableOpacity accessibilityRole="button" disabled={loadingMore} onPress={() => void loadMore()} className="border border-[#3DB54A] rounded-full py-3.5 items-center mt-5"><Text style={{ color: theme.green }} className="font-bold">{loadingMore ? 'Loading reviews...' : 'Load more reviews'}</Text></TouchableOpacity>}
             </>
           ) : (
             <View className="items-center pt-24 px-6">
@@ -254,6 +278,7 @@ export default function ReviewsScreen() {
           )}
         </ScrollView>
       )}
+      <Toast message={error} tone="error" onHide={() => setError(null)} />
       {bookingId && (
         <View
           className="absolute bottom-0 left-0 right-0 border-t px-5 py-4"

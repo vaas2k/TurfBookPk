@@ -31,7 +31,7 @@ export default function VendorNotificationsScreen() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await getNotifications(1);
+      const result = await getNotifications(1, 50, 'vendor');
       setItems(result.notifications);
       setPage(1);
       setHasMore(result.pagination.has_more);
@@ -50,7 +50,7 @@ export default function VendorNotificationsScreen() {
     if (loading || loadingMore || !hasMore) return;
     setLoadingMore(true);
     try {
-      const result = await getNotifications(page + 1);
+      const result = await getNotifications(page + 1, 50, 'vendor');
       setItems((current) => [...current, ...result.notifications]);
       setPage(result.pagination.page);
       setHasMore(result.pagination.has_more);
@@ -71,6 +71,10 @@ export default function VendorNotificationsScreen() {
         );
       }
       const bookingId = notificationBookingId(item);
+      if (item.data?.destination === 'ground_verification' && item.data.ground_id) {
+        router.push({ pathname: '/(vendor)/ground-verification', params: { id: item.data.ground_id } });
+        return;
+      }
       if (bookingId && item.data?.destination === 'manager_booking') {
         router.push({ pathname: '/(player)/manager-booking', params: { id: bookingId } });
         return;
@@ -86,7 +90,7 @@ export default function VendorNotificationsScreen() {
   };
   const markAll = async () => {
     try {
-      await markAllNotificationsRead();
+      await markAllNotificationsRead('vendor');
       setItems((current) => current.map((item) => ({ ...item, isRead: true })));
     } catch (caught: any) {
       setError(caught?.message || "Unable to mark notifications as read.");

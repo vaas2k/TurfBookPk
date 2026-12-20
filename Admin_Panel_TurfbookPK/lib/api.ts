@@ -30,7 +30,7 @@ export async function uploadFinancialProof(file: File): Promise<string> {
   return result.target.key;
 }
 
-export async function requestOtp(phone: string) { await call('/api/session/request-otp', { method: 'POST', body: JSON.stringify({ phone }) }); }
+export async function requestOtp(phone: string, email?: string) { await call('/api/session/request-otp', { method: 'POST', body: JSON.stringify({ phone, ...(email ? { email } : {}) }) }); }
 
 export async function verifyOtp(phone: string, code: string): Promise<{ profile: Profile }> {
   return call('/api/session/verify-otp', { method: 'POST', body: JSON.stringify({ phone, code }) }) as Promise<{ profile: Profile }>;

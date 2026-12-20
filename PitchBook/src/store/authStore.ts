@@ -2,9 +2,10 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useVendorStore } from './vendorStore';
-import { activateVendorMode } from '@/lib/api/vendors';
+import { setAccountMode } from '@/lib/api/vendors';
 import {
   refreshSession,
+  getCurrentUser,
   requestOtp,
   signOut as apiSignOut,
   updateProfile,
@@ -115,10 +116,8 @@ export const useAuthStore = create<AuthState>()(
         try {
           const result = await verifyOtp(phone, token);
           resumePushRegistration();
-          const vendorStatus = await useVendorStore.getState().checkVendorStatus(result.user.id);
-          const preferredMode = vendorStatus.isVendor
-            ? get().lastModeByUser[result.user.id] ?? 'player'
-            : 'player';
+          await useVendorStore.getState().checkVendorStatus(result.user.id);
+          const preferredMode = result.profile.role === 'vendor' ? 'vendor' : 'player';
           set({
             user: result.user,
             session: result.session,
@@ -180,10 +179,8 @@ export const useAuthStore = create<AuthState>()(
         try {
           const result = await refreshSession();
           resumePushRegistration();
-          const vendorStatus = await useVendorStore.getState().checkVendorStatus(result.user.id);
-          const preferredMode = vendorStatus.isVendor
-            ? get().lastModeByUser[result.user.id] ?? 'player'
-            : 'player';
+          await useVendorStore.getState().checkVendorStatus(result.user.id);
+          const preferredMode = result.profile.role === 'vendor' ? 'vendor' : 'player';
           set({
             user: result.user,
             session: result.session,
@@ -208,8 +205,10 @@ export const useAuthStore = create<AuthState>()(
         const { user } = get();
         if (!user) return { error: { code: 'unauthorized', message: 'No user is logged in' } };
         try {
-          const result = await updateProfile({ role: 'player' });
-          set((state) => ({ user: result.user, profile: result.profile, role: 'player', lastMode: 'player', lastModeByUser: { ...state.lastModeByUser, [result.user.id]: 'player' } }));
+          const mode = await setAccountMode('player');
+          if (mode !== 'player') throw new Error('The server did not switch to player mode. Please try again.');
+          const result = await getCurrentUser().catch(() => null);
+          set((state) => ({ user: result?.user ?? state.user, profile: result?.profile ?? (state.profile ? { ...state.profile, role: mode } : null), role: mode, lastMode: mode, lastModeByUser: { ...state.lastModeByUser, [user.id]: mode }, error: null }));
           return { error: null };
         } catch (error) {
           const apiError = toApiError(error);
@@ -222,8 +221,10 @@ export const useAuthStore = create<AuthState>()(
         const { user, profile } = get();
         if (!user || !profile) return { error: { code: 'unauthorized', message: 'No user is logged in' } };
         try {
-          await activateVendorMode();
-          set((state) => ({ role: 'vendor', profile: { ...profile, role: 'vendor' }, lastMode: 'vendor', lastModeByUser: { ...state.lastModeByUser, [user.id]: 'vendor' }, error: null }));
+          const mode = await setAccountMode('vendor');
+          if (mode !== 'vendor') throw new Error('The server did not switch to vendor mode. Please try again.');
+          const result = await getCurrentUser().catch(() => null);
+          set((state) => ({ user: result?.user ?? state.user, profile: result?.profile ?? (state.profile ? { ...state.profile, role: mode } : null), role: mode, lastMode: mode, lastModeByUser: { ...state.lastModeByUser, [user.id]: mode }, error: null }));
           return { error: null };
         } catch (error) {
           const apiError = toApiError(error);

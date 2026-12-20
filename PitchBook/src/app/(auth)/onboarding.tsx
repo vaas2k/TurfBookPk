@@ -30,7 +30,7 @@ export default function Onboarding() {
     });
   }
   return <SafeAreaView style={s.safe} edges={['top','bottom']}>
-    <View style={s.header}><View style={s.brandRow}><Image source={require('../../../assets/images/turfbook-logo.png')} style={s.brandLogo} resizeMode="contain" accessibilityLabel="TurfBookPK logo" /><Text style={s.brand}><Text style={s.green}>TURF</Text>BOOKPK</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Skip onboarding" onPress={() => void change(3)} style={s.skipButton}><Text style={s.skip}>Skip</Text></Pressable></View>
+    <View style={s.header}><View style={s.brandRow}><Image source={require('../../../assets/images/logo/trufbookPK-resize.png')} style={s.brandLogo} resizeMode="contain" accessibilityLabel="TurfBookPK logo" /><Text style={s.brand}><Text style={s.green}>TURF</Text>BOOKPK</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Skip onboarding" onPress={() => void change(3)} style={s.skipButton}><Text style={s.skip}>Skip</Text></Pressable></View>
     <Animated.View style={[s.content,{opacity:fade}]}>
       <View style={s.artArea}><View style={[s.artCrop,{width:slide.crop.width*scale,height:slide.crop.height*scale,borderRadius:index===1?21:26}]}><Image source={slide.image} resizeMode="stretch" accessibilityLabel={index===0?'Floodlit football ground':index===1?'Example ground booking and available slot':'Football team celebrating together'} style={{position:'absolute',width:390*scale,height:844*scale,left:-slide.crop.x*scale,top:-slide.crop.y*scale}} /></View></View>
       <View style={[s.panel,compact&&s.compactPanel]}>

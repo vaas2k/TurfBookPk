@@ -318,7 +318,7 @@ export class AdminController {
     const groundStatus = action === 'rejected' ? 'rejected' : action === 'changes_requested' ? 'draft' : 'under_review';
     await db.transaction(async (tx) => { await tx.update(groundVerifications).set({ status: groundStatus, authorityStatus: action, authorityReason: reason, reviewedAt: new Date(), reviewedBy: actorId, updatedAt: new Date() }).where(eq(groundVerifications.id, verification.id)); await tx.update(grounds).set({ verificationStatus: groundStatus, verificationReason: reason, isVerified: false, updatedAt: new Date() }).where(eq(grounds.id, id)); });
     await audit(actorId, `ground_authority_${action}`, 'ground', id, reason);
-    if (action !== 'approved') { const data = { destination: 'ground_verification', ground_id: id, action }; await db.insert(notifications).values({ userId: row.vendor.userId, type: 'ground_verification', title: `Ground verification ${action === 'rejected' ? 'rejected' : 'needs changes'}`, message: reason || 'Open TurfBookPK to review the ground verification.', data }); void sendExpoPush({ userIds: [row.vendor.userId], title: 'Ground verification update', body: 'Open TurfBookPK to review your ground verification.', data }); }
+    if (action !== 'approved') { const data = { destination: 'ground_verification', ground_id: id, action }; await db.insert(notifications).values({ userId: row.vendor.userId, type: 'ground_verification', audience: 'vendor', title: `Ground verification ${action === 'rejected' ? 'rejected' : 'needs changes'}`, message: reason || 'Open TurfBookPK to review the ground verification.', data }); void sendExpoPush({ userIds: [row.vendor.userId], title: 'Ground verification update', body: 'Open TurfBookPK to review your ground verification.', data }); }
     response.json({ ground: { id, verification_status: groundStatus } });
   };
 
@@ -332,7 +332,7 @@ export class AdminController {
     await db.transaction(async (tx) => { await tx.update(groundVerifications).set({ status: 'approved', reviewedAt: new Date(), reviewedBy: actorId, updatedAt: new Date() }).where(eq(groundVerifications.id, verification.id)); await tx.update(grounds).set({ verificationStatus: 'approved', verificationReason: null, isVerified: true, isActive: true, updatedAt: new Date() }).where(eq(grounds.id, id)); });
     await audit(actorId, 'ground_final_approved', 'ground', id, null);
     const data = { destination: 'ground_verification', ground_id: id, action: 'approved' };
-    await db.insert(notifications).values({ userId: row.vendor.userId, type: 'ground_verification', title: 'Ground approved', message: `${row.ground.title} is approved and can now accept bookings.`, data });
+    await db.insert(notifications).values({ userId: row.vendor.userId, type: 'ground_verification', audience: 'vendor', title: 'Ground approved', message: `${row.ground.title} is approved and can now accept bookings.`, data });
     void sendExpoPush({ userIds: [row.vendor.userId], title: 'Ground approved', body: 'Your ground is now live on TurfBookPK.', data });
     response.json({ ground: { id, verification_status: 'approved', is_verified: true } });
   };
@@ -527,7 +527,7 @@ export class AdminController {
       }
       const vendor = (await tx.select({ userId: vendors.userId }).from(vendors).where(eq(vendors.id, current.booking.vendorId)).limit(1))[0];
       await tx.insert(notifications).values({ userId: current.booking.playerId, type: 'dispute', title: 'Match issue reviewed', message: resolution === 'refund' ? 'Your issue was approved for a refund. Follow the refund status from your booking.' : 'Your match issue review is complete. Open the booking for details.', data: { bookingId: current.booking.id, disputeId: id, destination: 'booking_details' } });
-      if (vendor) await tx.insert(notifications).values({ userId: vendor.userId, type: 'dispute', title: 'Dispute decision recorded', message: resolution === 'refund' ? `A PKR ${refundAmount.toLocaleString()} refund was approved for this booking.` : 'The dispute was closed without a player refund.', data: { bookingId: current.booking.id, disputeId: id, destination: 'booking_details' } });
+      if (vendor) await tx.insert(notifications).values({ userId: vendor.userId, type: 'dispute', audience: 'vendor', title: 'Dispute decision recorded', message: resolution === 'refund' ? `A PKR ${refundAmount.toLocaleString()} refund was approved for this booking.` : 'The dispute was closed without a player refund.', data: { bookingId: current.booking.id, disputeId: id, destination: 'booking_details' } });
     });
     await audit(actorId, 'financial_dispute_resolved', 'financial_dispute', id, resolution, { refund_amount: refundAmount, responsibility, vendor_funded: vendorFunded });
     response.json({ dispute: { id, status: 'resolved', resolution } });

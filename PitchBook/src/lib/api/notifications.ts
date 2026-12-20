@@ -29,7 +29,7 @@ export async function updatePushPreferences(value: NotificationPreferences): Pro
   return preferences;
 }
 
-export interface AppNotification { id: string; type: string; title: string; message: string; data?: { bookingId?: string; booking_id?: string; paymentId?: string; orderId?: string; order_id?: string; groundId?: string; ground_id?: string; destination?: 'vendor_verification' | 'ground_verification' | 'manager_booking'; area?: string; action?: string } | null; isRead: boolean; createdAt: string; }
+export interface AppNotification { id: string; type: string; audience?: 'player' | 'vendor' | 'admin'; title: string; message: string; data?: { bookingId?: string; booking_id?: string; paymentId?: string; orderId?: string; order_id?: string; groundId?: string; ground_id?: string; destination?: 'vendor_verification' | 'ground_verification' | 'manager_booking'; area?: string; action?: string } | null; isRead: boolean; createdAt: string; }
 
 export function notificationBookingId(item: AppNotification): string | null {
   const value = item.data?.bookingId ?? item.data?.booking_id;
@@ -42,8 +42,8 @@ export interface NotificationList {
   pagination: { page: number; limit: number; total: number; has_more: boolean };
 }
 
-export async function getNotifications(page = 1, limit = 50): Promise<NotificationList> {
-  return apiRequest<NotificationList>(`/notifications?page=${page}&limit=${limit}`);
+export async function getNotifications(page = 1, limit = 50, audience?: 'player' | 'vendor'): Promise<NotificationList> {
+  return apiRequest<NotificationList>(`/notifications?page=${page}&limit=${limit}${audience ? `&audience=${audience}` : ''}`);
 }
 
 export async function listNotifications(): Promise<AppNotification[]> {
@@ -54,8 +54,8 @@ export async function markNotificationRead(id: string): Promise<void> {
   await apiRequest(`/notifications/${id}/read`, { method: 'PATCH', data: {} });
 }
 
-export async function markAllNotificationsRead(): Promise<void> {
-  await apiRequest('/notifications/read-all', { method: 'PATCH', data: {} });
+export async function markAllNotificationsRead(audience?: 'player' | 'vendor'): Promise<void> {
+  await apiRequest(`/notifications/read-all${audience ? `?audience=${audience}` : ''}`, { method: 'PATCH', data: {} });
 }
 
 export async function registerPushToken(token: string, platform: string): Promise<void> {

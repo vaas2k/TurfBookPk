@@ -25,6 +25,13 @@ function pagination(request: AuthenticatedRequest): { page: number; limit: numbe
   return { page, limit, offset: (page - 1) * limit };
 }
 
+function audience(request: AuthenticatedRequest): 'player' | 'vendor' | 'admin' | null {
+  const value = request.query.audience;
+  if (value === undefined) return null;
+  if (value === 'player' || value === 'vendor' || value === 'admin') return value;
+  throw new AppError('invalid_notification_audience', 'Choose player, vendor, or admin notifications', 422);
+}
+
 export class NotificationController {
   registerPushToken = async (request: AuthenticatedRequest, response: Response): Promise<void> => {
     if (!request.auth) throw new AppError('unauthorized', 'Authentication is required', 401);
@@ -60,9 +67,10 @@ export class NotificationController {
     if (!request.auth) throw new AppError('unauthorized', 'Authentication is required', 401);
     const { page, limit, offset } = pagination(request);
     const cursor = parsePaginationCursor(request.query.cursor);
-    const condition = eq(notifications.userId, request.auth.userId);
-    const totalForUser = sql<number>`(select count(*)::int from notifications totals where totals.user_id = ${request.auth.userId})`;
-    const unreadForUser = sql<number>`(select count(*)::int from notifications unread where unread.user_id = ${request.auth.userId} and unread.is_read = false)`;
+    const selectedAudience = audience(request);
+    const condition = and(eq(notifications.userId, request.auth.userId), selectedAudience ? eq(notifications.audience, selectedAudience) : undefined);
+    const totalForUser = sql<number>`(select count(*)::int from notifications totals where totals.user_id = ${request.auth.userId} and (${selectedAudience}::text is null or totals.audience = ${selectedAudience}))`;
+    const unreadForUser = sql<number>`(select count(*)::int from notifications unread where unread.user_id = ${request.auth.userId} and unread.is_read = false and (${selectedAudience}::text is null or unread.audience = ${selectedAudience}))`;
     const rows = await db.select({ notification: notifications, total: totalForUser, unreadCount: unreadForUser }).from(notifications)
       .where(and(condition, cursor ? or(lt(notifications.createdAt, cursor.createdAt), and(eq(notifications.createdAt, cursor.createdAt), lt(notifications.id, cursor.id))) : undefined))
       .orderBy(desc(notifications.createdAt), desc(notifications.id))
@@ -84,7 +92,8 @@ export class NotificationController {
 
   markAllRead = async (request: AuthenticatedRequest, response: Response): Promise<void> => {
     if (!request.auth) throw new AppError('unauthorized', 'Authentication is required', 401);
-    await db.update(notifications).set({ isRead: true }).where(eq(notifications.userId, request.auth.userId));
+    const selectedAudience = audience(request);
+    await db.update(notifications).set({ isRead: true }).where(and(eq(notifications.userId, request.auth.userId), selectedAudience ? eq(notifications.audience, selectedAudience) : undefined));
     response.status(204).send();
   };
 }

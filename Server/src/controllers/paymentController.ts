@@ -177,10 +177,12 @@ export class PaymentController {
       if (result === 'duplicate') return void response.json([{ Status_Code: '2', Status_Desc: 'Already Acknowledged' }]);
       if (result === 'confirmed') {
         const linkedBookingId = attempt.bookingId || (await db.select({ id: bookings.id }).from(bookings).where(eq(bookings.orderId, attempt.orderId!)).limit(1))[0]?.id;
-        void sendExpoPush({ userIds: [attempt.playerId], title: 'Payment confirmed', body: 'Your 1-Bill payment was received and your booking is confirmed.', data: linkedBookingId ? { bookingId: linkedBookingId } : { paymentId: attempt.id } });
         const vendorBookings = attempt.bookingId
           ? await db.select({ booking: bookings, ground: grounds, vendorUserId: vendors.userId }).from(bookings).innerJoin(grounds, eq(bookings.groundId, grounds.id)).innerJoin(vendors, eq(bookings.vendorId, vendors.id)).where(eq(bookings.id, attempt.bookingId))
           : await db.select({ booking: bookings, ground: grounds, vendorUserId: vendors.userId }).from(bookings).innerJoin(grounds, eq(bookings.groundId, grounds.id)).innerJoin(vendors, eq(bookings.vendorId, vendors.id)).where(eq(bookings.orderId, attempt.orderId!));
+        const firstPlayerBooking = vendorBookings.filter((row) => row.booking.status === 'confirmed')
+          .sort((left, right) => `${left.booking.date}${left.booking.startTime}`.localeCompare(`${right.booking.date}${right.booking.startTime}`))[0];
+        void sendExpoPush({ userIds: [attempt.playerId], title: 'Payment confirmed', body: firstPlayerBooking ? `Your slot at ${firstPlayerBooking.ground.title} is confirmed for ${bookingNotificationTime(firstPlayerBooking.booking)}${vendorBookings.length > 1 ? `, plus ${vendorBookings.length - 1} more` : ''}.` : 'Your 1-Bill payment was received and your booking is confirmed.', data: linkedBookingId ? { bookingId: linkedBookingId } : { paymentId: attempt.id } });
         for (const vendorUserId of [...new Set(vendorBookings.map((row) => row.vendorUserId))]) {
           const paid = vendorBookings.filter((row) => row.vendorUserId === vendorUserId && row.booking.status === 'confirmed')
             .sort((left, right) => `${left.booking.date}${left.booking.startTime}`.localeCompare(`${right.booking.date}${right.booking.startTime}`));
@@ -249,7 +251,7 @@ export class PaymentController {
         const [updated] = await tx.update(paymentAttempts).set({ expiryRetryCount: expression`${paymentAttempts.expiryRetryCount} + 1`, expiryNextAttemptAt: new Date(Date.now() + expiryRetryDelayMs(nextCount)), reviewStatus: 'manual_review', providerError: getErrorMessage(error).slice(0, 240), updatedAt: new Date() }).where(and(eq(paymentAttempts.id, attempt.id), eq(paymentAttempts.providerStatus, 'pending'))).returning({ retryCount: paymentAttempts.expiryRetryCount });
         if (updated?.retryCount === MAX_EXPIRY_ATTEMPTS) {
           const admins = await tx.select({ id: users.id }).from(users).where(eq(users.role, 'admin'));
-          if (admins.length) await tx.insert(notifications).values(admins.map((admin) => ({ userId: admin.id, type: 'payment_review', title: 'Bill expiry needs manual review', message: 'A Clink bill could not be expired after repeated attempts. Check the payment before releasing its slot.', data: { paymentId: attempt.id } })));
+          if (admins.length) await tx.insert(notifications).values(admins.map((admin) => ({ userId: admin.id, type: 'payment_review', audience: 'admin', title: 'Bill expiry needs manual review', message: 'A Clink bill could not be expired after repeated attempts. Check the payment before releasing its slot.', data: { paymentId: attempt.id } })));
         }
       });
       throw error;
@@ -270,7 +272,7 @@ export class PaymentController {
         await tx.update(paymentAttempts).set({ status: 'paid', providerStatus: 'paid_unallocated', reviewStatus: 'manual_review', gatewayPaidAt: paidAt, paidAt, acknowledgedAt: now, updatedAt: now }).where(eq(paymentAttempts.id, attempt.id));
         await tx.insert(notifications).values({ userId: attempt.playerId, type: 'payment', title: 'Payment under review', message: 'Your payment arrived after the reservation changed. Our team will review it.', data: { paymentId: attempt.id } });
         const admins = await tx.select({ id: users.id }).from(users).where(eq(users.role, 'admin'));
-        if (admins.length) await tx.insert(notifications).values(admins.map((admin) => ({ userId: admin.id, type: 'payment_review', title: 'Payment requires review', message: `Clink payment ${attempt.providerReference} could not allocate its slot.`, data: { paymentId: attempt.id } })));
+        if (admins.length) await tx.insert(notifications).values(admins.map((admin) => ({ userId: admin.id, type: 'payment_review', audience: 'admin', title: 'Payment requires review', message: `Clink payment ${attempt.providerReference} could not allocate its slot.`, data: { paymentId: attempt.id } })));
         await tx.insert(paymentEvents).values({ paymentAttemptId: attempt.id, provider: 'clink', eventType: 'payment_acknowledged', eventKey, providerReference: attempt.providerReference, payloadHash, processingResult: 'manual_review', processedAt: now });
         return 'manual_review';
       }
@@ -280,11 +282,12 @@ export class PaymentController {
         await tx.update(bookings).set({ status: 'confirmed', paymentStatus: 'paid', paymentMethod: 'clink_1bill', paymentReference: attempt.providerReference, holdExpiresAt: null, updatedAt: now }).where(eq(bookings.id, row.booking.id));
         const [earning] = await tx.insert(ledgerEntries).values({ vendorId: row.booking.vendorId, bookingId: row.booking.id, paymentAttemptId: attempt.id, type: 'booking_earning', status: 'pending', amount: row.booking.vendorAmount, description: `Pending earning for booking ${row.booking.bookingNumber}`, idempotencyKey: `earning:${row.booking.id}` }).onConflictDoNothing().returning();
         if (earning) await tx.update(vendors).set({ pendingEarnings: expression`${vendors.pendingEarnings} + ${row.booking.vendorAmount}`, updatedAt: now }).where(eq(vendors.id, row.booking.vendorId));
-        await tx.insert(notifications).values({ userId: row.vendor.userId, type: 'booking', title: 'New paid booking', message: `A booking at ${row.ground.title} for ${bookingNotificationTime(row.booking)} was paid through 1-Bill.`, data: { bookingId: row.booking.id } });
+        await tx.insert(notifications).values({ userId: row.vendor.userId, type: 'booking', audience: 'vendor', title: 'New paid booking', message: `A booking at ${row.ground.title} for ${bookingNotificationTime(row.booking)} was paid through 1-Bill.`, data: { bookingId: row.booking.id } });
       }
       await tx.update(paymentAttempts).set({ status: 'paid', providerStatus: 'paid', reviewStatus: 'none', gatewayPaidAt: paidAt, paidAt, acknowledgedAt: now, updatedAt: now }).where(eq(paymentAttempts.id, attempt.id));
       if (attempt.orderId) await tx.update(bookingOrders).set({ status: 'confirmed', paymentStatus: 'paid', updatedAt: now }).where(eq(bookingOrders.id, attempt.orderId));
-      await tx.insert(notifications).values({ userId: attempt.playerId, type: 'booking', title: payable.length > 1 ? 'Bookings confirmed' : 'Booking confirmed', message: `Your 1-Bill payment was received and ${payable.length} slot${payable.length === 1 ? '' : 's'} confirmed.`, data: { bookingId: payable[0]!.booking.id, orderId: attempt.orderId } });
+      const firstConfirmed = [...payable].sort((left, right) => `${left.booking.date}${left.booking.startTime}`.localeCompare(`${right.booking.date}${right.booking.startTime}`))[0]!;
+      await tx.insert(notifications).values({ userId: attempt.playerId, type: 'booking', title: payable.length > 1 ? 'Bookings confirmed' : 'Booking confirmed', message: `Your ${payable.length} slot${payable.length === 1 ? '' : 's'} at ${firstConfirmed.ground.title} confirmed, starting ${bookingNotificationTime(firstConfirmed.booking)}.`, data: { bookingId: firstConfirmed.booking.id, orderId: attempt.orderId } });
       await tx.insert(paymentEvents).values({ paymentAttemptId: attempt.id, provider: 'clink', eventType: 'payment_acknowledged', eventKey, providerReference: attempt.providerReference, payloadHash, processingResult: 'confirmed', processedAt: now });
       return 'confirmed';
     });

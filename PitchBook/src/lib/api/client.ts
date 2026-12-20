@@ -169,7 +169,7 @@ export async function apiRequest<T>(
       const body = error.response.data as { error?: ApiError } | undefined;
       const apiError = body?.error;
       throw (
-        apiError ? { ...apiError, message: [apiError.message, apiError.next_action, apiError.request_id ? `Reference: ${apiError.request_id}` : null].filter(Boolean).join('\n') } :
+        apiError ? { ...apiError, message: apiError.message } :
         ({
           code: "server_error",
           message: `The server could not complete this request (HTTP ${error.response.status}). Please try again.`,

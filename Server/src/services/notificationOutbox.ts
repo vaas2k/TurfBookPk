@@ -46,7 +46,7 @@ export async function processNotificationOutbox(onlyNotificationId: string | nul
         if (!preference || (row.preferences ?? defaultNotificationPreferences)[preference]) {
           const data = notification.data && typeof notification.data === 'object' && !Array.isArray(notification.data)
             ? Object.fromEntries(Object.entries(notification.data).filter((entry): entry is [string, string] => typeof entry[1] === 'string')) : undefined;
-          await deliver({ userIds: [notification.userId], title: notification.title, body: pushBody(notification.type, notification.message), ...(data ? { data } : {}) });
+          await deliver({ userIds: [notification.userId], title: notification.title, body: pushBody(notification.type, notification.message), data: { ...data, audience: notification.audience } });
         }
       }
       await db.update(notificationOutbox).set({ status: 'sent', lockedUntil: null, sentAt: new Date(), lastError: null, updatedAt: new Date() }).where(eq(notificationOutbox.id, job.id));

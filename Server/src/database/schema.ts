@@ -529,6 +529,7 @@ export const notifications = pgTable('notifications', {
   id: uuid('id').defaultRandom().primaryKey(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   type: text('type').notNull(),
+  audience: text('audience').notNull().default('player'),
   title: text('title').notNull(),
   message: text('message').notNull(),
   data: jsonb('data'),

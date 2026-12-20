@@ -4,12 +4,10 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuthStore } from '@/store/authStore';
-import { useVendorStore } from '@/store/vendorStore';
 import { hasSeenOnboarding } from '@/lib/onboarding';
 
 export default function SplashScreen() {
   const { isAuthenticated, isNewUser, isLoading, user, lastMode } = useAuthStore();
-  const { isVendor } = useVendorStore();
   const [onboardingReady, setOnboardingReady] = useState(false);
   const [onboardingSeen, setOnboardingSeen] = useState(false);
   const [fade] = useState(() => new Animated.Value(0));
@@ -28,19 +26,19 @@ export default function SplashScreen() {
     const timer = setTimeout(() => {
       if (!isAuthenticated && !onboardingSeen) router.replace('/(auth)/onboarding');
       else if (isAuthenticated && user) {
-        if (lastMode === 'vendor' && isVendor) router.replace('/(vendor)');
+        if (lastMode === 'vendor') router.replace('/(vendor)');
         else if (isNewUser) router.replace('/(auth)/profile-setup');
         else router.replace('/(player)');
       } else router.replace('/(auth)/phone-input');
     }, 2000);
     return () => clearTimeout(timer);
-  }, [isAuthenticated, isNewUser, isLoading, isVendor, lastMode, user, onboardingReady, onboardingSeen]);
+  }, [isAuthenticated, isNewUser, isLoading, lastMode, user, onboardingReady, onboardingSeen]);
 
   return <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
     <StatusBar style="light" />
     <View style={styles.lineOne}/><View style={styles.lineTwo}/><View style={styles.circle}/>
     <Animated.View style={[styles.content, { opacity: fade, transform: [{ scale }] }]}>
-      <Image source={require('../../assets/images/turfbook-logo.png')} style={styles.logo} resizeMode="contain" />
+      <Image source={require('../../assets/images/logo/trufbookPK-resize.png')} style={styles.logo} resizeMode="contain" />
       <View style={styles.wordmark}><Text style={[styles.title, styles.green]}>TURF</Text><Text style={styles.title}>BOOKPK</Text></View>
       <Text style={styles.subtitle}>Find your ground. Book your game.</Text>
     </Animated.View>

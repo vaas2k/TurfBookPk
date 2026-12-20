@@ -4,6 +4,7 @@ import {
   Image,
   RefreshControl,
   ScrollView,
+  Keyboard,
   Text,
   TextInput,
   TouchableOpacity,
@@ -334,6 +335,7 @@ export default function SearchScreen() {
               className="flex-1 ml-2"
               style={{ color: theme.text }}
               returnKeyType="search"
+              onSubmitEditing={() => Keyboard.dismiss()}
             />
             {!!query && (
               <TouchableOpacity
@@ -532,7 +534,8 @@ export default function SearchScreen() {
       <ScrollView
         className="flex-1 px-5 pt-4"
         removeClippedSubviews
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps="never"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingBottom: 104 }}
         refreshControl={
           <RefreshControl

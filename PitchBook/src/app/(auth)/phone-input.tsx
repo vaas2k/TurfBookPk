@@ -31,7 +31,12 @@ export default function PhoneInputScreen() {
   };
 
   const handlePhoneChange = (text: string) => {
-    const numericOnly = text.replace(/\D/g, '');
+    // iOS may offer a saved number as +92 3xx... or 03xx....
+    const digits = text.replace(/\D/g, '');
+    const numericOnly = digits.startsWith('0092') && digits.length > 10 ? digits.slice(4)
+      : digits.startsWith('92') && digits.length > 10
+      ? digits.slice(2)
+      : digits.startsWith('0') && digits.length > 10 ? digits.slice(1) : digits;
     if (numericOnly.length <= 10) {
       setPhone(formatPhone(numericOnly));
     }
@@ -76,7 +81,7 @@ export default function PhoneInputScreen() {
           
           <View style={styles.header}>
             <View style={styles.iconContainer}>
-              <Image source={require('../../../assets/images/turfbook-logo.png')} style={{ width: 48, height: 48 }} resizeMode="contain" accessibilityLabel="TurfBookPK logo" />
+              <Image source={require('../../../assets/images/logo/trufbookPK-resize.png')} style={{ width: 48, height: 48 }} resizeMode="contain" accessibilityLabel="TurfBookPK logo" />
             </View>
             <Text style={styles.title}>Welcome to TurfBookPK</Text>
             <Text style={styles.subtitle}>
@@ -101,6 +106,8 @@ export default function PhoneInputScreen() {
                 value={phone}
                 onChangeText={handlePhoneChange}
                 keyboardType="phone-pad"
+                textContentType="telephoneNumber"
+                autoComplete="tel"
                 maxLength={13}
                 autoFocus={Platform.OS === 'ios'}
                 editable={!isLoading}

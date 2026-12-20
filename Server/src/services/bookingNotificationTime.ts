@@ -8,7 +8,7 @@ function clockTime(value: string): string {
 
 export function bookingNotificationTime(booking: BookedTime): string {
   const [year = 1970, month = 1, day = 1] = booking.date.split('-').map(Number);
-  const date = new Intl.DateTimeFormat('en-PK', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+  const date = new Intl.DateTimeFormat('en-PK', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
     .format(new Date(Date.UTC(year, month - 1, day)));
   const nextDay = booking.endDate && booking.endDate !== booking.date ? ' next day' : '';
   return `${date}, ${clockTime(booking.startTime)}–${clockTime(booking.endTime)}${nextDay}`;

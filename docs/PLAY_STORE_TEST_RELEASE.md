@@ -1,5 +1,7 @@
 # Play Store test release readiness
 
+For the current invited email-OTP and mock-payment track, follow `docs/CLOSED_TEST_RELEASE.md`. Its isolated database and HTTPS build guards supersede the older generic test-payment steps below.
+
 Updated 2026-12-04. Scope: Android internal/closed testing first, public release later.
 
 ## Done in the repository

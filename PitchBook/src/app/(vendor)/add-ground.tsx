@@ -581,10 +581,15 @@ export default function AddGround() {
             During these hours, the normal slot price increases by your selected
             percentage.
           </Text>
+          <Text className="text-[#D5D8D1] text-sm font-bold mt-4 mb-1">Choose the days with higher prices</Text>
+          <Text className="text-[#92978F] text-xs">Tap a day to select it. Green days are selected; outlined days are off.</Text>
           <View className="flex-row flex-wrap mt-3">
             {days.map((label, index) => (
               <TouchableOpacity
                 key={label}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: form.peak_days.includes(index) }}
+                accessibilityLabel={`${label} peak pricing`}
                 onPress={() =>
                   setForm((current) => ({
                     ...current,
@@ -593,20 +598,21 @@ export default function AddGround() {
                       : [...current.peak_days, index],
                   }))
                 }
-                className={`mr-2 mb-2 rounded-full px-3 py-2 ${form.peak_days.includes(index) ? "bg-[#42B84F]" : "bg-[#282E25] border border-[#30372B]"}`}
+                className={`min-w-[70px] min-h-[46px] mr-2 mb-2 rounded-xl px-3 py-2 border items-center justify-center ${form.peak_days.includes(index) ? "bg-[#42B84F] border-[#42B84F]" : "bg-[#1B1F19] border-[#596257]"}`}
               >
                 <Text
                   className={
                     form.peak_days.includes(index)
-                      ? "text-white text-xs font-bold"
-                      : "text-[#B8BBB5] text-xs"
+                      ? "text-[#102110] text-xs font-bold"
+                      : "text-[#D5D8D1] text-xs font-semibold"
                   }
                 >
-                  {label}
+                  {form.peak_days.includes(index) ? '✓ ' : ''}{label}
                 </Text>
               </TouchableOpacity>
             ))}
           </View>
+          <Text className="text-[#75D67E] text-xs mb-2">{form.peak_days.length ? `Selected: ${form.peak_days.map((day) => days[day]).join(', ')}` : 'No peak days selected. Normal price applies every day.'}</Text>
           <View className="flex-row mt-2">
             <View className="flex-1 mr-2"><TimePicker dark label="Starts" value={form.peak_start_time} onChange={(value) => update("peak_start_time", value)} /></View>
             <View className="flex-1"><TimePicker dark label="Ends" value={form.peak_end_time} onChange={(value) => update("peak_end_time", value)} /></View>

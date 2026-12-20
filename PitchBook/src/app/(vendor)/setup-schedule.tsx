@@ -154,7 +154,7 @@ export default function SetupSchedule() {
         <View className="flex-row items-center pt-5 pb-4">
           <TouchableOpacity
             accessibilityLabel="Go back"
-            onPress={() => goBackOrReplace("/(vendor)/grounds")}
+            onPress={() => goBackOrReplace({ pathname: '/(vendor)/ground-pitches', params: { id, title } })}
             className="w-10 h-10 items-center justify-center -ml-2"
           >
             <Ionicons name="chevron-back" size={28} color="#F5F5F0" />
@@ -172,8 +172,9 @@ export default function SetupSchedule() {
         </View>
         <View className="flex-row items-center mb-6"><Text className="text-[#57CC63] text-xs font-bold">STEP {step} OF 3</Text><View className="flex-1 h-1 bg-[#30372B] rounded-full mx-3 overflow-hidden"><View style={{ width: `${(step / 3) * 100}%` }} className="h-full bg-[#42B84F]" /></View><Text className="text-[#92978F] text-xs">{step === 1 ? 'Hours' : step === 2 ? 'Slots' : 'Repeat'}</Text></View>
         {step === 1 && <>
-        <Text className="text-[#AFAFA9] text-base mb-2">Pitch</Text>
-        <View className="flex-row flex-wrap mb-5">{pitches.map((pitch) => <TouchableOpacity key={pitch.id} accessibilityRole="radio" accessibilityState={{ selected: selectedPitchId === pitch.id }} onPress={() => { setSelectedPitchId(pitch.id); setSelected([]); }} className={`rounded-xl border px-4 py-3 mr-2 mb-2 ${selectedPitchId === pitch.id ? 'border-[#57CC63] bg-[#17301B]' : 'border-[#455A43] bg-[#1B1F19]'}`}><Text className="text-[#F5F5F0] font-bold">{pitch.name} · {pitch.side} a-side</Text></TouchableOpacity>)}</View>
+        <Text className="text-[#F5F5F0] text-base font-bold mb-1">Which pitch are these times for?</Text>
+        <Text className="text-[#92978F] text-xs mb-3">Each pitch has its own booking schedule.</Text>
+        <View className="mb-5">{pitches.map((pitch) => <TouchableOpacity key={pitch.id} accessibilityRole="radio" accessibilityState={{ selected: selectedPitchId === pitch.id }} onPress={() => { setSelectedPitchId(pitch.id); setSelected([]); }} className={`rounded-xl border px-4 py-4 mb-2 flex-row items-center ${selectedPitchId === pitch.id ? 'border-[#57CC63] bg-[#17301B]' : 'border-[#455A43] bg-[#1B1F19]'}`}><Ionicons name={selectedPitchId === pitch.id ? 'radio-button-on' : 'radio-button-off'} color={selectedPitchId === pitch.id ? '#75D67E' : '#92978F'} size={22} /><View className="ml-3 flex-1"><Text className="text-[#F5F5F0] font-bold">{pitch.name}</Text><Text className="text-[#AFAFA9] text-xs mt-1">{pitch.side} a-side · {pitch.kind === 'combined' ? 'Combined pitch' : 'Separate pitch'}</Text></View></TouchableOpacity>)}</View>
         <Text style={{ fontFamily: "BigShouldersDisplay_700Bold", fontSize: 17 }} className="text-[#AFAFA9] mb-2">1. WORKING HOURS</Text>
         <View className="flex-row mb-4">
           <View className="flex-1 mr-2"><TimePicker dark label="Opens" value={open} onChange={setOpen} /></View>
@@ -240,8 +241,8 @@ export default function SetupSchedule() {
               <Text
                 className={
                   selected.includes(choice.key)
-                    ? "text-[#102110] text-xs mt-1"
-                    : "text-[#92978F] text-xs mt-1"
+                    ? "text-[#102110] text-xs mt-1 font-bold"
+                    : "text-[#F5F5F0] text-xs mt-1 font-bold"
                 }
               >
                 to {formatTime12(clock(choice.absolute + duration))}

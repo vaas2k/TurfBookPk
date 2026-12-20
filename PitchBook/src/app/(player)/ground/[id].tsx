@@ -82,6 +82,7 @@ export default function GroundDetail() {
   const [reviews, setReviews] = useState<GroundReview[]>([]);
   const [isFavorite, setIsFavorite] = useState(false);
   const [showCalendar, setShowCalendar] = useState(false);
+  const [galleryIndex, setGalleryIndex] = useState(0);
   const [calendarMonth, setCalendarMonth] = useState(() => new Date());
 
   const fetchGround = useCallback(() => {
@@ -297,10 +298,12 @@ export default function GroundDetail() {
         contentContainerStyle={{ paddingBottom: 92 + Math.max(insets.bottom, 12) }}
       >
         {/* Photo Gallery Carousel */}
+        <View>
         <ScrollView
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
+          onMomentumScrollEnd={(event) => setGalleryIndex(Math.round(event.nativeEvent.contentOffset.x / screenWidth))}
         >
           {(images.length ? images : [fallbackImage]).map((image, index) => (
             <Image
@@ -311,6 +314,8 @@ export default function GroundDetail() {
             />
           ))}
         </ScrollView>
+        {images.length > 1 && <View className="absolute bottom-4 left-0 right-0 items-center"><View className="flex-row items-center rounded-full bg-[#10120FCC] px-3 py-2">{images.map((_, index) => <View key={index} className="rounded-full mx-1" style={{ width: galleryIndex === index ? 14 : 6, height: 6, backgroundColor: galleryIndex === index ? '#52C45E' : '#D4D9D2' }} />)}</View></View>}
+        </View>
 
         {/* Content Body */}
         <View className="px-5 pt-6">
@@ -382,9 +387,7 @@ export default function GroundDetail() {
                   >
                     Reviews
                   </Text>
-                  <Text style={{ color: theme.green }} className="text-sm font-bold shrink" numberOfLines={1}>
-                    See all reviews ({ground.total_reviews})
-                  </Text>
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={`See all ${ground.total_reviews} reviews`} onPress={() => router.push({ pathname: '/(player)/reviews', params: { groundId: ground.id, title: ground.title } })}><Text style={{ color: theme.green }} className="text-sm font-bold shrink" numberOfLines={1}>See all reviews ({ground.total_reviews})</Text></TouchableOpacity>
                 </View>
                 {reviews.length === 0 ? (
                   <Text style={{ color: theme.subtle }} className="text-sm">

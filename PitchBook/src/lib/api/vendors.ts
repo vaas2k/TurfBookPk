@@ -104,8 +104,9 @@ export async function updateVendorProfile(data: Partial<Pick<VendorProfile, 'bus
   return result.profile;
 }
 
-export async function activateVendorMode(): Promise<void> {
-  await apiRequest('/vendors/mode', { method: 'PATCH', data: {} });
+export async function setAccountMode(mode: 'player' | 'vendor'): Promise<'player' | 'vendor'> {
+  const result = await apiRequest<{ role: 'player' | 'vendor' }>('/vendors/mode', { method: 'PATCH', data: { mode } });
+  return result.role;
 }
 
 export type VendorVerificationDocument = { type: 'cnic_front' | 'cnic_back' | 'business_registration' | 'authorization_letter'; storage_key: string; content_type: string; original_filename?: string | null };

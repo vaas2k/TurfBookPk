@@ -10,10 +10,11 @@ import {
   View,
  Linking } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { formatDuration, formatTime12, formatTimeRange12 } from "@/lib/time";
 import { shortBookingReference } from "@/lib/booking-reference";
+import { hasReviewedBooking } from "@/lib/api/reviews";
 import {
   BookingProfile,
   BookingDispute,
@@ -61,6 +62,7 @@ export function BookingDetails({
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [hasReviewed, setHasReviewed] = useState(false);
   const [clockNow, setClockNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -84,6 +86,13 @@ export function BookingDetails({
   useEffect(() => {
     load();
   }, [load]);
+
+  useFocusEffect(useCallback(() => {
+    if (vendorView || !id) return;
+    let active = true;
+    void hasReviewedBooking(id).then((reviewed) => { if (active) setHasReviewed(reviewed); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [id, vendorView]));
 
   useEffect(() => {
     if (vendorView || !booking) return;
@@ -359,7 +368,7 @@ export function BookingDetails({
         >
           <View className="border rounded-[26px] p-4 flex-row items-center" style={{ backgroundColor: theme.surfaceRaised, borderColor: theme.border }}>
             <View className="w-[96px] h-[96px] rounded-[18px] items-center justify-center overflow-hidden" style={{ backgroundColor: theme.businessSurface }}>
-              <Image source={require('../../../assets/images/turfbook-logo.png')} style={{ width: 72, height: 72 }} resizeMode="contain" accessibilityLabel="TurfBookPK logo" />
+              <Image source={require('../../../assets/images/logo/trufbookPK-resize.png')} style={{ width: 72, height: 72 }} resizeMode="contain" accessibilityLabel="TurfBookPK logo" />
             </View>
             <View className="flex-1 ml-4">
               <Text
@@ -538,7 +547,7 @@ export function BookingDetails({
             </TouchableOpacity>
           </View>
         )}
-        {isCompleted && (
+        {isCompleted && !hasReviewed && (
           <View className="absolute bottom-0 left-0 right-0 px-6 pt-5" style={{ backgroundColor: theme.canvas, paddingBottom: Math.max(insets.bottom, 16) }}>
             <TouchableOpacity
               accessibilityRole="button"

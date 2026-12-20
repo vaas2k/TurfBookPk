@@ -246,6 +246,15 @@ This is the working backlog from the 2026-09-08 project audit. Complete tasks in
 - [ ] Verify camera permission, QR scan, fallback code, assignment, revocation, and multi-ground access on physical Android and iPhone devices after applying migrations 0042 and 0043 and rebuilding the native app.
 ## Play Store release preparation (2026-12-04)
 
+- [x] Add a separate closed-test store profile, test-only phone/email pairing with SMTP OTP delivery, isolated `_closedtest` database guard, and clearly labeled mock booking flow. See `docs/CLOSED_TEST_RELEASE.md`.
+- [x] Create and migrate the local `turfbookpk_closedtest` database; run the full backend suite against it (91 passed) without touching the normal database.
+- [x] Point the local admin panel at the closed-test API, add its phone/email OTP form, and create the chosen test administrator in the isolated database with email verification still required.
+- [ ] Verify the test administrator's email OTP and sign in to the admin dashboard.
+- [ ] Supply SMTP settings; verify self-service phone/email pairing, locked email delivery, and reviewer login using the deployed closed-test API.
+- [ ] Deploy the isolated closed-test API and worker behind a stable HTTPS URL; populate only test vendors, grounds, and players.
+- [ ] Publish the reviewed privacy policy and website account-deletion request path; set the HTTPS privacy and API URLs in EAS before building.
+- [ ] Install Play closed-track and TestFlight builds on physical devices and complete the end-to-end closed-test release gate.
+
 - [x] Add in-app account deletion requests, an admin queue for manually verified support requests, eligibility blockers, and guarded fulfilment that revokes sessions and deidentifies eligible accounts while retaining financial history.
 - [x] Remove stale Supabase runtime values from the Expo app manifest.
 - [ ] Build and inspect a signed Android AAB for the Play testing track, using a reachable test API and dedicated EAS credentials.

@@ -17,7 +17,7 @@ export default function ProfileSetupScreen() {
   const [isLoading, setIsLoading] = useState(false);
   
   // Form fields
-  const [fullName, setFullName] = useState(profile?.full_name || '');
+  const [fullName, setFullName] = useState(profile?.full_name === 'Player' ? '' : profile?.full_name || '');
   const [email, setEmail] = useState(profile?.email || '');
   const [phone, setPhone] = useState(profile?.phone || '');
   const [city, setCity] = useState(profile?.city || '');
