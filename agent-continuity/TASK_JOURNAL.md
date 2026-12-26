@@ -2055,6 +2055,14 @@
 - Added a notification audience column and backfill migration, scoped player/vendor notification feeds and unread counts to the active mode, and included audience in push navigation so taps switch modes before routing.
 - Applied migration locally. Server and mobile typechecks, mobile lint, and eight focused notification tests pass. Closed-test deployment and new mobile builds are still needed before testers see these changes.
 
+# 2026-12-26 - Vendor booking schedule and reservation notes
+
+- The vendor dashboard now chooses the nearest confirmed booking whose actual end time has not passed. Added a paginated schedule screen separating current/upcoming bookings from ended bookings still awaiting completion; both lists use Pakistan time and handle overnight end dates.
+- Vendor day-slot views now show only current/future slots. Reserve requires a short name or reason, stored on the existing private slot note. Public ground slot responses mask that note. Removed the redundant per-slot Remove action from these day views while retaining Block/Unblock and Reserve/Release.
+- Fixed overnight vendor booking details to enable completion after the real next-day end time. Mobile typecheck/lint and server typecheck pass. Local Docker is stopped, so database integration tests remain for the next DB session; device visual checks remain.
+- Availability-only slot updates no longer rerun the time-overlap validation, so Block and Reserve can work on combined pitch options without an unrelated overlap rejection. Focused booking-time tests and a direct overnight slot-boundary check pass.
+- With Docker running, the isolated `turfbookpk_test` database passed all 97 existing server tests. Added a database integration test confirming reservation-note validation, private vendor response, public masking, and release; its focused file passed all six tests. Device visual checks remain.
+
 # 2026-12-20 - Review action matches booking state
 
 - Added an authenticated per-booking review-status read for the booking owner. The player booking detail hides Rate this ground after the review exists and refreshes that state when the screen regains focus.

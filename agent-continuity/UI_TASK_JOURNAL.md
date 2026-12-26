@@ -238,3 +238,8 @@ This journal is intentionally separate from `TASK_JOURNAL.md`. It records visual
 - Added a smaller Android adaptive icon and a TurfBookPK monochrome notification icon, a gallery position indicator, and a working See all reviews action with review pagination.
 - Moved shared error toasts to the top safe area, hid internal request references from user-facing API errors, removed the false city dropdown arrow, and refreshed the home city from location before caching.
 - Improved keyboard dismissal in discovery and keyboard avoidance in Match Hub. Mobile typecheck and lint pass; native Android icon changes need a new build and keyboard behavior needs device verification.
+
+# 2026-12-26 - Vendor schedule clarity
+
+- Added a visible See all link beside the next booking on the owner dashboard. The new schedule view separates active bookings from ended bookings that need completion.
+- Simplified dated slot cards to Block and Reserve actions, with a short note form when reserving. Current and future slots remain visible while finished times drop from the day view.

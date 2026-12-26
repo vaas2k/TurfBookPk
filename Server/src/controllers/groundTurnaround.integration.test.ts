@@ -37,6 +37,36 @@ test('two independent pitches can use the same daily times with separate prices'
   }
 });
 
+test('vendor reservation requires a note, stores it privately, and can be released', async () => {
+  const suffix = randomUUID().replaceAll('-', '').slice(0, 10);
+  const tomorrow = new Date(Date.now() + 5 * 60 * 60_000 + 86_400_000).toISOString().slice(0, 10);
+  const [user] = await db.insert(users).values({ phone: `+92319${suffix}`, fullName: 'Reservation Vendor' }).returning();
+  const [vendor] = await db.insert(vendors).values({ userId: user!.id, businessName: 'Reservation Ground', businessPhone: `+92311${suffix}`, businessCity: 'Islamabad', verificationStatus: 'approved' }).returning();
+  const [ground] = await db.insert(grounds).values({ vendorId: vendor!.id, title: 'Reservation Ground', location: 'Islamabad', city: 'Islamabad', address: 'Test', pricePerHour: 1000, isVerified: true, verificationStatus: 'approved' }).returning();
+  const [slot] = await db.insert(slots).values({ groundId: ground!.id, date: tomorrow, startTime: '14:00', endTime: '15:00', price: 1000 }).returning();
+  const controller = new GroundController();
+  let payload: any;
+  const response = { json(value: unknown) { payload = value; return value; }, setHeader() {} } as unknown as Response;
+  const request = (body: object) => ({ auth: { userId: user!.id }, params: { groundId: ground!.id, slotId: slot!.id }, body }) as unknown as AuthenticatedRequest;
+  try {
+    await assert.rejects(controller.updateSlot(request({ is_club_reserved: true }), response), (error: { code?: string }) => error.code === 'invalid_reservation_note');
+    await controller.updateSlot(request({ is_club_reserved: true, reservation_note: 'Ali football club' }), response);
+    assert.equal(payload.slot.reservation_note, 'Ali football club');
+    assert.equal(payload.slot.is_blocked, true);
+    const publicRequest = { params: { id: ground!.id }, query: {} } as unknown as AuthenticatedRequest;
+    await controller.listSlots(publicRequest, response);
+    assert.equal(payload.slots[0].reservation_note, null);
+    await controller.updateSlot(request({ is_club_reserved: false, is_blocked: false }), response);
+    assert.equal(payload.slot.reservation_note, null);
+    assert.equal(payload.slot.is_blocked, false);
+  } finally {
+    await db.delete(slots).where(eq(slots.id, slot!.id));
+    await db.delete(grounds).where(eq(grounds.id, ground!.id));
+    await db.delete(vendors).where(eq(vendors.id, vendor!.id));
+    await db.delete(users).where(eq(users.id, user!.id));
+  }
+});
+
 test('schedule preview preserves a booked legacy slot and requires a gap', async () => {
   const suffix = randomUUID().slice(0, 10);
   const tomorrow = new Date(Date.now() + 5 * 60 * 60_000 + 86_400_000).toISOString().slice(0, 10);

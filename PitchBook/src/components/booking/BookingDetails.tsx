@@ -295,7 +295,7 @@ export function BookingDetails({
     new Date(`${booking.date}T${booking.start_time}+05:00`).getTime() >
       Date.now();
   const hasEnded =
-    new Date(`${booking.date}T${booking.end_time}+05:00`).getTime() <=
+    new Date(`${booking.end_date || booking.date}T${booking.end_time}+05:00`).getTime() <=
     Date.now();
   const paymentWindowOpen = booking.payment_window_opens_at
     ? new Date(booking.payment_window_opens_at).getTime() <= clockNow

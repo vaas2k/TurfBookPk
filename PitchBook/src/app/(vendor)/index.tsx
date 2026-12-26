@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   RefreshControl,
   ScrollView,
@@ -18,6 +18,7 @@ import { Ground, listVendorGrounds } from "@/lib/api/vendors";
 import { getNotifications } from "@/lib/api/notifications";
 import { listVendorBookings } from "@/lib/api/bookings";
 import { BookingProfile } from "@/types/booking";
+import { splitVendorSchedule } from "@/lib/vendor-schedule";
 
 function OwnerHomeView({
   businessName,
@@ -46,7 +47,9 @@ function OwnerHomeView({
   refreshing: boolean;
   onRefresh: () => void;
 }) {
-  const next = schedule[0];
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(timer); }, []);
+  const next = splitVendorSchedule(schedule, now).active[0];
   // Format currency to match image style
   const formatCurrency = (value: number) => {
     return `PKR ${value.toLocaleString()}`;
@@ -188,6 +191,10 @@ function OwnerHomeView({
           </TouchableOpacity>
         )}
 
+        <View className="mt-5 flex-row items-center justify-between">
+          <Text style={{ fontFamily: "SpaceGrotesk_700Bold" }} className="text-[#F5F5F0] text-base">Next booking</Text>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="See all upcoming and ended bookings" onPress={() => router.push('/(vendor)/upcoming')} className="min-h-[44px] justify-center px-2"><Text className="text-[#75D67E] font-bold text-sm">See all</Text></TouchableOpacity>
+        </View>
         {/* Next Booking / Schedule */}
         <TouchableOpacity
           onPress={() =>
@@ -198,7 +205,7 @@ function OwnerHomeView({
                 })
               : router.push("/(vendor)/bookings")
           }
-          className="mt-5 bg-[#1B1F19] border border-[#30372B] rounded-[18px] p-5"
+          className="bg-[#1B1F19] border border-[#30372B] rounded-[18px] p-5"
         >
           <View className="flex-row items-center">
             <Ionicons name="time-outline" size={16} color="#F5A623" />
@@ -208,7 +215,7 @@ function OwnerHomeView({
             >
               {next
                 ? `${formatTime12(next.start_time)} - ${formatTime12(next.end_time)}`
-                : "NO BOOKINGS TODAY"}
+                : "NO UPCOMING BOOKINGS"}
             </Text>
             <Ionicons
               name="chevron-forward"
@@ -382,7 +389,7 @@ export default function VendorDashboard() {
       });
       setWeekBookings(inWeek.length);
       setMonthBookings(inMonth.length);
-      setTodaySchedule(todayItems);
+      setTodaySchedule(splitVendorSchedule(bookings).active);
       setAttentionBookings(
         bookings.filter(
           (booking) =>

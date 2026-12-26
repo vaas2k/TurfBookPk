@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   ScrollView,
   StatusBar,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -15,7 +17,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import {
   createGroundBlackouts,
   deleteGroundBlackout,
-  deleteGroundSlot,
   GroundBlackout,
   listGroundBlackouts,
   listGroundSlots,
@@ -29,6 +30,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Toast } from "@/components/ui/toast";
 import { goBackOrReplace } from "@/lib/navigation";
 import { compareByOperatingDay, formatTimeRange12 } from "@/lib/time";
+import { slotIsCurrentOrFuture } from "@/lib/vendor-schedule";
 
 const pakistanDate = () =>
   new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -48,7 +50,9 @@ export default function GroundSlots() {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [removing, setRemoving] = useState<Slot | null>(null);
+  const [reserving, setReserving] = useState<Slot | null>(null);
+  const [reservationNote, setReservationNote] = useState('');
+  const [clock, setClock] = useState(Date.now());
   const [updatingSlotId, setUpdatingSlotId] = useState<string | null>(null);
   const load = useCallback(async () => {
     if (!id) return;
@@ -77,18 +81,7 @@ export default function GroundSlots() {
   useEffect(() => {
     load();
   }, [load]);
-  const remove = async () => {
-    if (!id || !removing) return;
-    try {
-      await deleteGroundSlot(id, removing.id);
-      setRemoving(null);
-      await load();
-      setToast("Slot removed.");
-    } catch (error: any) {
-      setRemoving(null);
-      setToast(error?.message || "Unable to remove this slot.");
-    }
-  };
+  useEffect(() => { const timer = setInterval(() => setClock(Date.now()), 30000); return () => clearInterval(timer); }, []);
   const updateSlot = async (slot: Slot, data: Partial<Slot>, message: string) => {
     if (!id || updatingSlotId) return;
     setUpdatingSlotId(slot.id);
@@ -149,7 +142,7 @@ export default function GroundSlots() {
     setDate(`${next.toISOString().slice(0, 7)}-01`);
   };
   const todaySlots = slots
-    .filter((slot) => slot.date === date && (!selectedPitchId || slot.pitch_id === selectedPitchId))
+    .filter((slot) => slot.date === date && (!selectedPitchId || slot.pitch_id === selectedPitchId) && slotIsCurrentOrFuture(slot, clock))
     .sort((a, b) => compareByOperatingDay(a.start_time, b.start_time, openingTime));
   const isBlackout = blackouts.some((item) => item.date === date);
   const available = todaySlots.filter(
@@ -357,9 +350,9 @@ export default function GroundSlots() {
               <View className="flex-row items-center"><View className="h-11 w-11 items-center justify-center rounded-xl bg-[#252F25]"><Ionicons name="time-outline" size={21} color="#75D67E" /></View><View className="ml-3 flex-1"><Text className="text-base font-bold text-[#F5F5F0]">{formatTimeRange12(slot.start_time, slot.end_time)}</Text><Text className="mt-1 text-xs text-[#92978F]">PKR {slot.price.toLocaleString()}{slot.is_peak ? " · Peak price" : ""}</Text></View><View style={{ backgroundColor: status.background }} className="rounded-full px-3 py-2"><Text style={{ color: status.color }} className="text-[11px] font-bold uppercase">{status.label}</Text></View></View>
               {editable ? <View className="mt-4 flex-row border-t border-[#30372B] pt-3">
                 <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void updateSlot(slot, { is_blocked: !slot.is_blocked, is_club_reserved: false }, slot.is_blocked ? "Slot is available again." : "Slot blocked.")} className="mr-2 min-h-[42px] flex-1 items-center justify-center rounded-xl border border-[#F4B844]"><Text className="text-xs font-bold text-[#F4B844]">{slot.is_blocked ? "Unblock" : "Block"}</Text></TouchableOpacity>
-                <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void updateSlot(slot, { is_club_reserved: !slot.is_club_reserved, is_blocked: false, reservation_note: slot.is_club_reserved ? null : "Reserved by venue" }, slot.is_club_reserved ? "Club reservation released." : "Reserved for your club.")} className="mr-2 min-h-[42px] flex-1 items-center justify-center rounded-xl border border-[#B794F6]"><Text className="text-xs font-bold text-[#CBB2FF]">{slot.is_club_reserved ? "Release" : "Reserve"}</Text></TouchableOpacity>
-                <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => setRemoving(slot)} className="min-h-[42px] flex-1 items-center justify-center rounded-xl border border-[#F58A7C]"><Text className="text-xs font-bold text-[#F58A7C]">Remove</Text></TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => slot.is_club_reserved ? void updateSlot(slot, { is_club_reserved: false, is_blocked: false, reservation_note: null }, "Reservation released.") : (setReservationNote(''), setReserving(slot))} className="min-h-[42px] flex-1 items-center justify-center rounded-xl border border-[#B794F6]"><Text className="text-xs font-bold text-[#CBB2FF]">{slot.is_club_reserved ? "Release" : "Reserve"}</Text></TouchableOpacity>
               </View> : <Text className="mt-3 border-t border-[#30372B] pt-3 text-xs text-[#92978F]">This slot is protected because a player has booked or is paying for it.</Text>}
+              {slot.is_club_reserved && slot.reservation_note ? <Text className="text-[#CBB2FF] text-xs mt-2">For: {slot.reservation_note}</Text> : null}
               {busy ? <ActivityIndicator className="absolute bottom-1 right-1" size="small" color="#57CC63" /> : null}
             </View>;
           })}
@@ -405,35 +398,8 @@ export default function GroundSlots() {
         </View>
       </Modal>
       <Modal
-        visible={Boolean(removing)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setRemoving(null)}
-      >
-        <View className="flex-1 items-center justify-center bg-black/40 px-7">
-          <View className="bg-[#1B1F19] border border-[#30372B] rounded-2xl p-6 w-full">
-            <Text className="text-xl font-bold text-[#F5F5F0]">
-              Remove this slot?
-            </Text>
-            <Text className="text-[#AFAFA9] mt-2">
-              Players will no longer be able to book it.
-            </Text>
-            <View className="flex-row justify-end mt-6">
-              <TouchableOpacity
-                onPress={() => setRemoving(null)}
-                className="px-4 py-3"
-              >
-                <Text className="text-[#D9DBD5] font-bold">Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={remove}
-                className="bg-[#DC2626] rounded-xl px-4 py-3"
-              >
-                <Text className="text-white font-bold">Remove</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
+        visible={Boolean(reserving)} transparent animationType="slide" onRequestClose={() => setReserving(null)}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 justify-end bg-black/60"><View className="rounded-t-3xl bg-[#1B1F19] px-5 pt-5 pb-10"><View className="h-1 w-11 rounded-full bg-[#60665E] self-center mb-5" /><Text className="text-[#F5F5F0] text-xl font-bold">Reserve this slot</Text><Text className="text-[#AFAFA9] mt-2">Add a name or reason so your team remembers who it is for.</Text><TextInput accessibilityLabel="Reservation name or reason" value={reservationNote} onChangeText={setReservationNote} maxLength={160} placeholder="Name or reason" placeholderTextColor="#92978F" className="mt-5 rounded-xl border border-[#47784C] bg-[#252F25] px-4 py-3 text-[#F5F5F0]" /><View className="flex-row mt-5 gap-3"><TouchableOpacity accessibilityRole="button" onPress={() => setReserving(null)} className="flex-1 min-h-[48px] items-center justify-center rounded-xl border border-[#47784C]"><Text className="text-[#D9DBD5] font-bold">Cancel</Text></TouchableOpacity><TouchableOpacity accessibilityRole="button" disabled={!reservationNote.trim() || Boolean(updatingSlotId)} onPress={() => { if (!reserving || !reservationNote.trim()) return; const slot = reserving; setReserving(null); void updateSlot(slot, { is_club_reserved: true, is_blocked: true, reservation_note: reservationNote.trim() }, 'Slot reserved.'); }} className="flex-1 min-h-[48px] items-center justify-center rounded-xl bg-[#42B84F]"><Text className="text-[#102110] font-bold">Save reservation</Text></TouchableOpacity></View></View></KeyboardAvoidingView>
       </Modal>
       <Toast message={toast} tone="error" onHide={() => setToast(null)} />
     </SafeAreaView>

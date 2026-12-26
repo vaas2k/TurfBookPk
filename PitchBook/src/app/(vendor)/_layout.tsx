@@ -25,6 +25,7 @@ function VendorTabBar() {
       "/vendor-guide",
       "/managers",
       "/ground-verification",
+      "/upcoming",
     ];
     return !detailRoutes.some((route) => pathname.includes(route));
   };

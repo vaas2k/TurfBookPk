@@ -381,7 +381,7 @@ export class GroundController {
       if (isHeld(slot) || isInsideBookingCutoff(slot.date, slot.startTime)) continue;
       const ground = groundById.get(slot.groundId);
       if (!ground) continue;
-      const value = toSlot(slot, ground);
+      const value = { ...toSlot(slot, ground), reservation_note: null };
       if (value.price > maxPrice) continue;
       const list = slotsByGround.get(slot.groundId) || [];
       list.push(value);
@@ -404,7 +404,7 @@ export class GroundController {
     const pitchRows = await db.select().from(pitches).where(and(eq(pitches.groundId, row.ground.id), eq(pitches.isActive, true))).orderBy(asc(pitches.createdAt));
     const components = pitchRows.length ? await db.select().from(pitchComponents).where(inArray(pitchComponents.pitchId, pitchRows.map((pitch) => pitch.id))) : [];
     const busy = await occupiedByAnotherSlot(groundSlots.map((slot) => slot.id));
-    response.json({ ground, pitches: pitchRows.map((pitch) => ({ id: pitch.id, name: pitch.name, side: pitch.side, kind: pitch.kind, component_pitch_ids: components.filter((item) => item.pitchId === pitch.id).map((item) => item.componentPitchId) })), slots: groundSlots.filter((slot) => !isInsideBookingCutoff(slot.date, slot.startTime) && pitchRows.some((pitch) => pitch.id === slot.pitchId)).map((slot) => ({ ...toSlot(slot, row.ground), is_held: isHeld(slot) || busy.has(slot.id), resource_unavailable: busy.has(slot.id) })) });
+    response.json({ ground, pitches: pitchRows.map((pitch) => ({ id: pitch.id, name: pitch.name, side: pitch.side, kind: pitch.kind, component_pitch_ids: components.filter((item) => item.pitchId === pitch.id).map((item) => item.componentPitchId) })), slots: groundSlots.filter((slot) => !isInsideBookingCutoff(slot.date, slot.startTime) && pitchRows.some((pitch) => pitch.id === slot.pitchId)).map((slot) => ({ ...toSlot(slot, row.ground), reservation_note: null, is_held: isHeld(slot) || busy.has(slot.id), resource_unavailable: busy.has(slot.id) })) });
   };
 
   getPublicMetadata = async (request: AuthenticatedRequest, response: Response): Promise<void> => {
@@ -576,7 +576,7 @@ export class GroundController {
     const rows = (await db.select().from(slots).where(eq(slots.groundId, ground.ground.id)).orderBy(asc(slots.date), asc(slots.startTime), asc(slots.id))).filter((slot) => !isInsideBookingCutoff(slot.date, slot.startTime));
     const pageRows = rows.slice(offset, offset + limit);
     const busy = await occupiedByAnotherSlot(pageRows.map((slot) => slot.id));
-    response.json({ slots: pageRows.map((slot) => ({ ...toSlot(slot, ground.ground), resource_unavailable: busy.has(slot.id), is_held: isHeld(slot) || busy.has(slot.id) })), pagination: { page, limit, total: rows.length, has_more: offset + pageRows.length < rows.length } });
+    response.json({ slots: pageRows.map((slot) => ({ ...toSlot(slot, ground.ground), reservation_note: null, resource_unavailable: busy.has(slot.id), is_held: isHeld(slot) || busy.has(slot.id) })), pagination: { page, limit, total: rows.length, has_more: offset + pageRows.length < rows.length } });
   };
 
   createSlot = async (request: AuthenticatedRequest, response: Response): Promise<void> => {
@@ -787,10 +787,13 @@ export class GroundController {
     const nextEnd = body.end_time ?? current.endTime;
     if (nextStart === nextEnd) throw new AppError('invalid_slot', 'Start and end times must be different', 422);
     if (hasStarted(nextDate, nextStart)) throw new AppError('slot_expired', 'Slots must start in the future', 422);
-    enforceSlotPolicy(ground, nextDate, nextStart, nextEnd);
+    const timingChanged = body.date !== undefined || body.start_time !== undefined || body.end_time !== undefined;
+    if (timingChanged) enforceSlotPolicy(ground, nextDate, nextStart, nextEnd);
     const nextEndDate = nextEnd < nextStart ? addCalendarDays(nextDate, 1) : nextDate;
-    const conflict = await conflictingSlot(current.pitchId!, nextDate, nextStart, nextEnd, current.turnaroundMinutes, current.id, nextEndDate);
-    if (conflict[0]) throw new AppError('slot_conflict', 'Allow the required changeover time between slots', 409);
+    if (timingChanged) {
+      const conflict = await conflictingSlot(current.pitchId!, nextDate, nextStart, nextEnd, current.turnaroundMinutes, current.id, nextEndDate);
+      if (conflict[0]) throw new AppError('slot_conflict', 'Allow the required changeover time between slots', 409);
+    }
     if (body.date !== undefined) values.date = body.date;
     if (body.date !== undefined || body.start_time !== undefined || body.end_time !== undefined) values.endDate = nextEndDate;
     if (body.start_time !== undefined) values.startTime = body.start_time;
@@ -800,7 +803,12 @@ export class GroundController {
       values.price = body.price;
     }
     if (body.is_blocked !== undefined) values.isBlocked = Boolean(body.is_blocked);
-    if (body.is_club_reserved !== undefined) { values.isClubReserved = Boolean(body.is_club_reserved); values.isBlocked = Boolean(body.is_club_reserved) || values.isBlocked === true; values.reservationNote = values.isClubReserved && typeof body.reservation_note === 'string' ? body.reservation_note.trim().slice(0, 160) || null : null; }
+    if (body.is_club_reserved !== undefined) {
+      values.isClubReserved = Boolean(body.is_club_reserved);
+      if (values.isClubReserved && (typeof body.reservation_note !== 'string' || !body.reservation_note.trim() || body.reservation_note.trim().length > 160)) throw new AppError('invalid_reservation_note', 'Add a name or reason up to 160 characters for this reservation', 422);
+      values.isBlocked = values.isClubReserved || values.isBlocked === true;
+      values.reservationNote = values.isClubReserved ? body.reservation_note.trim() : null;
+    }
     const row = (await db.update(slots).set(values).where(eq(slots.id, current.id)).returning())[0];
     if (!row) throw new AppError('slot_update_failed', 'Slot could not be updated', 500);
     response.json({ slot: toSlot(row) });
